@@ -1,0 +1,192 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Allgäu – Hangneigungskarte</title>
+
+<link rel="stylesheet"
+ href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+html, body, #map {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+}
+
+.legend {
+    background: white;
+    padding: 10px 13px;
+    line-height: 1.7;
+    border-radius: 5px;
+    box-shadow: 0 1px 5px #777;
+    font: 13px Arial, sans-serif;
+}
+
+.legend-title {
+    font-weight: bold;
+    margin-bottom: 4px;
+}
+
+.color {
+    display: inline-block;
+    width: 17px;
+    height: 13px;
+    margin-right: 7px;
+    vertical-align: middle;
+    border: 1px solid #777;
+}
+
+.opacity-control {
+    background: white;
+    padding: 10px 13px;
+    border-radius: 5px;
+    box-shadow: 0 1px 5px #777;
+    font: 13px Arial, sans-serif;
+    min-width: 180px;
+}
+
+.opacity-control input {
+    width: 180px;
+    cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const map = L.map('map');
+
+const bounds = [
+    [47.270111, 9.958417],
+    [47.703722, 10.639989]
+];
+
+map.fitBounds(bounds);
+
+const openTopo = L.tileLayer(
+    'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    {
+        maxZoom: 17,
+        attribution: '© OpenStreetMap-Mitwirkende, SRTM | OpenTopoMap'
+    }
+);
+
+const esri = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+    {
+        maxZoom: 19,
+        attribution: 'Tiles © Esri'
+    }
+);
+
+const voyager = L.tileLayer(
+    'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    {
+        maxZoom: 19,
+        subdomains: 'abcd',
+        attribution: '© OpenStreetMap-Mitwirkende, © CARTO'
+    }
+);
+
+openTopo.addTo(map);
+
+const slope = L.tileLayer(
+    'tiles/{z}/{x}/{y}.png',
+    {
+        minZoom: 8,
+        maxNativeZoom: 17,
+        maxZoom: 19,
+        opacity: 1,
+        attribution: 'Hangneigung: eigenes 1-m-Modell'
+    }
+);
+
+slope.addTo(map);
+
+// Deckkraft-Schieberegler
+const opacityControl = L.control({ position: 'topright' });
+
+opacityControl.onAdd = function () {
+    const div = L.DomUtil.create('div', 'opacity-control');
+
+    div.innerHTML = `
+        <label for="opacitySlider">
+            <b>Deckkraft Hangneigung: <span id="opacityValue">100 %</span></b>
+        </label>
+        <br>
+        <input id="opacitySlider"
+               type="range"
+               min="0"
+               max="100"
+               value="100"
+               step="1">
+    `;
+
+    L.DomEvent.disableClickPropagation(div);
+    L.DomEvent.disableScrollPropagation(div);
+
+    const slider = div.querySelector('#opacitySlider');
+    const value = div.querySelector('#opacityValue');
+
+    slider.addEventListener('input', function () {
+        const opacity = Number(this.value) / 100;
+        slope.setOpacity(opacity);
+        value.textContent = this.value + ' %';
+    });
+
+    return div;
+};
+
+opacityControl.addTo(map);
+
+// Ebenenauswahl
+L.control.layers(
+    {
+        'OpenTopoMap': openTopo,
+        'Esri Topographic': esri,
+        'CARTO Voyager': voyager
+    },
+    {
+        'Hangneigung (1 m)': slope
+    },
+    { collapsed: false }
+).addTo(map);
+
+L.control.scale({
+    metric: true,
+    imperial: false
+}).addTo(map);
+
+// Legende
+const legend = L.control({ position: 'bottomright' });
+
+legend.onAdd = function () {
+    const div = L.DomUtil.create('div', 'legend');
+
+    div.innerHTML = `
+        <div class="legend-title">Hangneigung</div>
+        <div><span class="color" style="background:rgb(135,150,165)"></span>&lt; 15°</div>
+        <div><span class="color" style="background:rgb(190,225,155)"></span>15–20°</div>
+        <div><span class="color" style="background:rgb(75,135,65)"></span>20–25°</div>
+        <div><span class="color" style="background:rgb(245,210,65)"></span>25–30°</div>
+        <div><span class="color" style="background:rgb(225,45,40)"></span>30–35°</div>
+        <div><span class="color" style="background:rgb(165,25,25)"></span>35–40°</div>
+        <div><span class="color" style="background:rgb(105,10,15)"></span>40–45°</div>
+        <div><span class="color" style="background:rgb(45,0,5)"></span>≥ 45°</div>
+    `;
+
+    return div;
+};
+
+legend.addTo(map);
+
+</script>
+</body>
+</html>
