@@ -64,8 +64,8 @@ html, body, #map {
 const map = L.map('map');
 
 const bounds = [
-    [47.270111, 9.958417],
-    [47.703722, 10.639989]
+    [47.270127, 9.852793],
+    [47.767112, 10.714689]
 ];
 
 map.fitBounds(bounds);
@@ -78,20 +78,11 @@ const openTopo = L.tileLayer(
     }
 );
 
-const esri = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+const satellite = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     {
         maxZoom: 19,
         attribution: 'Tiles © Esri'
-    }
-);
-
-const voyager = L.tileLayer(
-    'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    {
-        maxZoom: 19,
-        subdomains: 'abcd',
-        attribution: '© OpenStreetMap-Mitwirkende, © CARTO'
     }
 );
 
@@ -104,7 +95,7 @@ const slope = L.tileLayer(
         maxNativeZoom: 17,
         maxZoom: 19,
         opacity: 1,
-        attribution: 'Hangneigung: eigenes 1-m-Modell'
+        attribution: 'Hangneigungsmodell: eigene Berechnung aus Mapterhorn-Höhendaten'
     }
 );
 
@@ -150,8 +141,7 @@ opacityControl.addTo(map);
 L.control.layers(
     {
         'OpenTopoMap': openTopo,
-        'Esri Topographic': esri,
-        'CARTO Voyager': voyager
+        'Satellit (Esri)': satellite
     },
     {
         'Hangneigung (1 m)': slope
@@ -172,13 +162,14 @@ legend.onAdd = function () {
 
     div.innerHTML = `
         <div class="legend-title">Hangneigung</div>
-        <div><span class="color" style="background:rgb(135,150,165)"></span>&lt; 15°</div>
+        <div><span class="color" style="background:transparent"></span>&lt; 10° – transparent</div>
+        <div><span class="color" style="background:rgb(225,245,220)"></span>10–15°</div>
         <div><span class="color" style="background:rgb(190,225,155)"></span>15–20°</div>
-        <div><span class="color" style="background:rgb(75,135,65)"></span>20–25°</div>
+        <div><span class="color" style="background:rgb(55,125,55)"></span>20–25°</div>
         <div><span class="color" style="background:rgb(245,210,65)"></span>25–30°</div>
         <div><span class="color" style="background:rgb(225,45,40)"></span>30–35°</div>
-        <div><span class="color" style="background:rgb(165,25,25)"></span>35–40°</div>
-        <div><span class="color" style="background:rgb(105,10,15)"></span>40–45°</div>
+        <div><span class="color" style="background:rgb(185,25,25)"></span>35–40°</div>
+        <div><span class="color" style="background:rgb(115,10,15)"></span>40–45°</div>
         <div><span class="color" style="background:rgb(45,0,5)"></span>≥ 45°</div>
     `;
 
