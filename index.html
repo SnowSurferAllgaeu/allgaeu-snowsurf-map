@@ -52,6 +52,141 @@ html, body, #map {
     width: 180px;
     cursor: pointer;
 }
+
+.station-popup {
+    font: 13px Arial, sans-serif;
+    line-height: 1.5;
+    width: 340px;
+    max-width: 100%;
+}
+
+.station-popup h3 {
+    margin: 0 0 5px 0;
+    font-size: 16px;
+}
+
+.station-snow {
+    font-size: 25px;
+    font-weight: bold;
+    color: #1769aa;
+    margin: 3px 0;
+}
+
+.station-update {
+    margin-top: 8px;
+    padding: 7px;
+    background: #eaf3fa;
+    border-radius: 4px;
+    font-weight: bold;
+}
+
+.station-source {
+    margin-top: 7px;
+    font-size: 11px;
+}
+
+.station-source a {
+    color: #1769aa;
+}
+
+.chart-heading {
+    font-weight: bold;
+    margin: 13px 0 5px;
+}
+
+.chart-modes {
+    display: flex;
+    gap: 5px;
+    margin: 7px 0;
+}
+
+.chart-modes button {
+    border: 1px solid #aaa;
+    background: #f5f5f5;
+    border-radius: 4px;
+    padding: 5px 12px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.chart-modes button.active {
+    background: #1769aa;
+    color: white;
+    border-color: #1769aa;
+}
+
+.chart-area {
+    width: 100%;
+    overflow: hidden;
+}
+
+.chart-area svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.chart-slider {
+    width: 100%;
+    margin: 5px 0 0;
+    cursor: pointer;
+}
+
+.chart-selected {
+    background: #eaf3fa;
+    border-radius: 4px;
+    padding: 7px;
+    margin-top: 5px;
+    font-size: 12px;
+}
+
+.chart-selected strong {
+    color: #1769aa;
+    font-size: 16px;
+}
+
+.chart-axis {
+    fill: #555;
+    font-size: 10px;
+}
+
+.chart-grid {
+    stroke: #ddd;
+    stroke-width: 1;
+}
+
+.chart-line {
+    fill: none;
+    stroke: #1686d9;
+    stroke-width: 2;
+}
+
+.chart-cursor {
+    stroke: #e07819;
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+}
+
+.chart-dot {
+    fill: #e07819;
+    stroke: white;
+    stroke-width: 2;
+}
+
+.view-switch {
+    background: white;
+    padding: 9px 13px;
+    border-radius: 5px;
+    box-shadow: 0 1px 5px #777;
+    font: bold 13px Arial, sans-serif;
+}
+.view-switch a {
+    color: #1769aa;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.view-switch a:hover { text-decoration: underline; }
+
 </style>
 </head>
 
@@ -62,6 +197,18 @@ html, body, #map {
 
 <script>
 const map = L.map('map');
+
+// Wechsel zur 3D-Karte
+const viewSwitch = L.control({ position: 'topleft' });
+viewSwitch.onAdd = function () {
+    const div = L.DomUtil.create('div', 'view-switch');
+    div.innerHTML = '<a href="index_3d_test.html">3D-Ansicht öffnen ↗</a>';
+    L.DomEvent.disableClickPropagation(div);
+    L.DomEvent.disableScrollPropagation(div);
+    return div;
+};
+viewSwitch.addTo(map);
+
 
 const bounds = [
     [47.270127, 9.852793],
@@ -89,19 +236,23 @@ const satellite = L.tileLayer(
 openTopo.addTo(map);
 
 const slope = L.tileLayer(
-    'tiles/{z}/{x}/{y}.png',
+    'tiles_extended/{z}/{x}/{y}.png',
     {
         minZoom: 8,
         maxNativeZoom: 17,
         maxZoom: 19,
         opacity: 1,
-        attribution: 'Hangneigungsmodell: eigene Berechnung aus Mapterhorn-Höhendaten'
+        attribution: 'Hangneigung: eigene Berechnung aus Mapterhorn-Höhendaten'
     }
 );
 
 slope.addTo(map);
 
-// Deckkraft-Schieberegler
+
+// ============================================
+// DECKKRAFT-SCHIEBEREGLER HANGNEIGUNG
+// ============================================
+
 const opacityControl = L.control({ position: 'topright' });
 
 opacityControl.onAdd = function () {
@@ -127,8 +278,7 @@ opacityControl.onAdd = function () {
     const value = div.querySelector('#opacityValue');
 
     slider.addEventListener('input', function () {
-        const opacity = Number(this.value) / 100;
-        slope.setOpacity(opacity);
+        slope.setOpacity(Number(this.value) / 100);
         value.textContent = this.value + ' %';
     });
 
@@ -137,24 +287,442 @@ opacityControl.onAdd = function () {
 
 opacityControl.addTo(map);
 
-// Ebenenauswahl
+
+// ============================================
+// SCHNEEHÖHEN-MESSSTATIONEN
+// ============================================
+
+const snowStations = L.layerGroup();
+
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, function (char) {
+        return {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        }[char];
+    });
+}
+
+function formatDate(date) {
+    return new Intl.DateTimeFormat('de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+    }).format(date);
+}
+
+function getHistoryForMode(history, mode) {
+    const valid = history
+        .map(item => ({
+            ...item,
+            date: new Date(item.time)
+        }))
+        .filter(item =>
+            Number.isFinite(item.date.getTime())
+        );
+
+    if (!valid.length) return [];
+
+    const latestTime = valid[valid.length - 1].date.getTime();
+    const duration = mode === '24h'
+        ? 24 * 60 * 60 * 1000
+        : 72 * 60 * 60 * 1000;
+
+    const startTime = latestTime - duration;
+
+    return valid.filter(item =>
+        item.date.getTime() >= startTime
+    );
+}
+
+function drawChart(container, history, selectedIndex) {
+    const width = 340;
+    const height = 165;
+
+    const left = 39;
+    const right = 8;
+    const top = 12;
+    const bottom = 29;
+
+    const plotWidth = width - left - right;
+    const plotHeight = height - top - bottom;
+
+    const values = history
+        .map(item => item.snow_depth_cm)
+        .filter(value =>
+            typeof value === 'number' &&
+            Number.isFinite(value)
+        );
+
+    if (!values.length) {
+        container.innerHTML =
+            '<p>Keine auswertbaren Messwerte vorhanden.</p>';
+        return;
+    }
+
+    let minValue = Math.min(...values);
+    let maxValue = Math.max(...values);
+
+    if (minValue === maxValue) {
+        minValue = Math.max(0, minValue - 2);
+        maxValue = maxValue + 2;
+    } else {
+        const padding = Math.max(
+            2,
+            (maxValue - minValue) * 0.15
+        );
+
+        minValue = Math.max(0, minValue - padding);
+        maxValue = maxValue + padding;
+    }
+
+    function xPosition(index) {
+        if (history.length <= 1) return left;
+
+        return left +
+            index / (history.length - 1) * plotWidth;
+    }
+
+    function yPosition(value) {
+        return top +
+            (maxValue - value) /
+            (maxValue - minValue) * plotHeight;
+    }
+
+    let svg = '';
+
+    // Horizontale Gitternetzlinien und Y-Achse
+    for (let i = 0; i <= 4; i++) {
+        const value = minValue +
+            (maxValue - minValue) * i / 4;
+
+        const y = yPosition(value);
+
+        svg += `
+            <line class="chart-grid"
+                  x1="${left}" y1="${y}"
+                  x2="${width - right}" y2="${y}"/>
+            <text class="chart-axis"
+                  x="${left - 5}" y="${y + 3}"
+                  text-anchor="end">
+                ${Math.round(value)}
+            </text>
+        `;
+    }
+
+    // Messkurve: Fehlende Werte unterbrechen die Linie
+    let path = '';
+    let drawing = false;
+
+    history.forEach((item, index) => {
+        if (
+            typeof item.snow_depth_cm !== 'number' ||
+            !Number.isFinite(item.snow_depth_cm)
+        ) {
+            drawing = false;
+            return;
+        }
+
+        const x = xPosition(index);
+        const y = yPosition(item.snow_depth_cm);
+
+        path += (drawing ? ' L ' : ' M ') +
+            x + ' ' + y;
+
+        drawing = true;
+    });
+
+    svg += `<path class="chart-line" d="${path}"/>`;
+
+    // Drei Zeitbeschriftungen
+    const tickIndices = [
+        0,
+        Math.floor((history.length - 1) / 2),
+        history.length - 1
+    ];
+
+    tickIndices.forEach(index => {
+        const x = xPosition(index);
+        const date = history[index].date;
+
+        const label = date.toLocaleDateString('de-DE', {
+            day: '2-digit',
+            month: '2-digit'
+        }) + ' ' + date.toLocaleTimeString('de-DE', {
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+
+        svg += `
+            <text class="chart-axis"
+                  x="${x}" y="${height - 7}"
+                  text-anchor="middle">
+                ${escapeHtml(label)}
+            </text>
+        `;
+    });
+
+    // Zeitcursor und ausgewählter Messpunkt
+    const selected = history[selectedIndex];
+
+    if (
+        selected &&
+        typeof selected.snow_depth_cm === 'number' &&
+        Number.isFinite(selected.snow_depth_cm)
+    ) {
+        const x = xPosition(selectedIndex);
+        const y = yPosition(selected.snow_depth_cm);
+
+        svg += `
+            <line class="chart-cursor"
+                  x1="${x}" y1="${top}"
+                  x2="${x}" y2="${top + plotHeight}"/>
+            <circle class="chart-dot"
+                    cx="${x}" cy="${y}" r="5"/>
+        `;
+    }
+
+    container.innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}"
+             role="img"
+             aria-label="Schneehöhenverlauf">
+            ${svg}
+        </svg>
+    `;
+}
+
+function createPopup(station) {
+    return `
+        <div class="station-popup">
+
+            <h3>${escapeHtml(station.name)}</h3>
+
+            <div>
+                Messstation auf
+                ${escapeHtml(station.elevation_m)} m Höhe
+            </div>
+
+            <div class="station-snow">
+                ${escapeHtml(station.snow_depth_display)}
+            </div>
+
+            <div>Gemessene Schneehöhe</div>
+
+            <div style="margin-top:7px">
+                <b>Messwert vom:</b><br>
+                ${escapeHtml(station.measurement_time)}
+            </div>
+
+            <div class="station-update">
+                Zuletzt aktualisiert:<br>
+                ${escapeHtml(station.last_updated)}
+            </div>
+
+            <div class="chart-heading">
+                Schneehöhenentwicklung
+            </div>
+
+            <div class="chart-modes">
+                <button type="button"
+                        class="active"
+                        data-mode="3d">
+                    3 Tage
+                </button>
+
+                <button type="button"
+                        data-mode="24h">
+                    24 Stunden
+                </button>
+            </div>
+
+            <div class="chart-area"></div>
+
+            <input class="chart-slider"
+                   type="range"
+                   min="0"
+                   max="0"
+                   value="0"
+                   step="1">
+
+            <div class="chart-selected">
+                Ausgewählter Messpunkt:<br>
+                <span class="selected-time">–</span><br>
+                <strong class="selected-value">–</strong>
+            </div>
+
+            <div class="station-source">
+                Quelle:
+                <a href="${escapeHtml(station.source_url)}"
+                   target="_blank"
+                   rel="noopener">
+                   ${escapeHtml(station.source)}
+                </a>
+            </div>
+
+        </div>
+    `;
+}
+
+function initializePopup(popup, station) {
+    const root = popup.getElement();
+
+    if (!root) return;
+
+    const chart = root.querySelector('.chart-area');
+    const slider = root.querySelector('.chart-slider');
+    const selectedTime = root.querySelector('.selected-time');
+    const selectedValue = root.querySelector('.selected-value');
+    const buttons = root.querySelectorAll('.chart-modes button');
+
+    let mode = '3d';
+    let history = [];
+
+    function updateSelection() {
+        const index = Number(slider.value);
+        const item = history[index];
+
+        if (!item) return;
+
+        selectedTime.textContent = item.time_display;
+
+        selectedValue.textContent =
+            item.snow_depth_display || 'Kein Messwert';
+
+        drawChart(chart, history, index);
+    }
+
+    function changeMode(newMode) {
+        mode = newMode;
+
+        buttons.forEach(button => {
+            button.classList.toggle(
+                'active',
+                button.dataset.mode === mode
+            );
+        });
+
+        history = getHistoryForMode(station.history, mode);
+
+        slider.min = 0;
+        slider.max = Math.max(0, history.length - 1);
+        slider.value = slider.max;
+
+        updateSelection();
+    }
+
+    buttons.forEach(button => {
+        button.addEventListener('click', function () {
+            changeMode(this.dataset.mode);
+        });
+    });
+
+    slider.addEventListener('input', updateSelection);
+
+    changeMode('3d');
+}
+
+async function loadSnowStations() {
+    try {
+        const response = await fetch(
+            'schneestationen.json?t=' + Date.now(),
+            { cache: 'no-store' }
+        );
+
+        if (!response.ok) {
+            throw new Error('HTTP ' + response.status);
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data.stations)) {
+            throw new Error('Ungültiges Stationsdatenformat');
+        }
+
+        snowStations.clearLayers();
+
+        data.stations.forEach(function (station) {
+            const marker = L.circleMarker(
+                [station.lat, station.lon],
+                {
+                    radius: 8,
+                    color: '#ffffff',
+                    weight: 2,
+                    fillColor: '#1686d9',
+                    fillOpacity: 1
+                }
+            );
+
+            const popup = L.popup({
+                maxWidth: 370,
+                minWidth: 300
+            }).setContent(createPopup(station));
+
+            marker.bindPopup(popup);
+
+            // Leaflet löst 'popupopen' auf der Karte aus, nicht auf dem Marker.
+            // Deshalb die Initialisierung hier an das Kartenereignis hängen.
+            map.on('popupopen', function (event) {
+                if (event.popup === popup) {
+                    initializePopup(popup, station);
+                }
+            });
+
+            marker.addTo(snowStations);
+        });
+
+        console.log(
+            'Schneestationen geladen:',
+            data.station_count,
+            'Generiert:',
+            data.generated_at
+        );
+
+    } catch (error) {
+        console.error(
+            'Schneestationen konnten nicht geladen werden:',
+            error
+        );
+    }
+}
+
+loadSnowStations();
+
+
+// ============================================
+// EBENENAUSWAHL
+// ============================================
+
 L.control.layers(
     {
         'OpenTopoMap': openTopo,
         'Satellit (Esri)': satellite
     },
     {
-        'Hangneigung (1 m)': slope
+        'Hangneigung (1 m)': slope,
+        'Schneehöhen-Messstationen': snowStations
     },
     { collapsed: false }
 ).addTo(map);
+
+
+// ============================================
+// MASSSTAB
+// ============================================
 
 L.control.scale({
     metric: true,
     imperial: false
 }).addTo(map);
 
-// Legende
+
+// ============================================
+// HANGNEIGUNGS-LEGENDE
+// ============================================
+
 const legend = L.control({ position: 'bottomright' });
 
 legend.onAdd = function () {
