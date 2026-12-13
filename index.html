@@ -187,20 +187,6 @@ html, body, #map {
 }
 .view-switch a:hover { text-decoration: underline; }
 
-.refresh-control {
-    background: white;
-    padding: 9px 13px;
-    border-radius: 5px;
-    box-shadow: 0 1px 5px #777;
-    font: bold 13px Arial, sans-serif;
-}
-.refresh-control a {
-    color: #1769aa;
-    text-decoration: none;
-    white-space: nowrap;
-}
-.refresh-control a:hover { text-decoration: underline; }
-
 </style>
 </head>
 
@@ -222,18 +208,6 @@ viewSwitch.onAdd = function () {
     return div;
 };
 viewSwitch.addTo(map);
-
-// Manueller Start der Schneestationen-Aktualisierung in GitHub Actions
-const refreshControl = L.control({ position: 'topleft' });
-refreshControl.onAdd = function () {
-    const div = L.DomUtil.create('div', 'refresh-control');
-    div.innerHTML = '<a href="https://github.com/SnowSurferAllgaeu/allgaeu-snowsurf-map/actions/workflows/update-snow-stations.yml" target="_blank" rel="noopener">Schneehöhen aktualisieren ↗</a>';
-    L.DomEvent.disableClickPropagation(div);
-    L.DomEvent.disableScrollPropagation(div);
-    return div;
-};
-refreshControl.addTo(map);
-
 
 const bounds = [
     [47.270127, 9.852793],
@@ -346,7 +320,6 @@ opacityControl.addTo(map);
 const snowStations = L.layerGroup();
 const STATION_DATA_URL = 'https://raw.githubusercontent.com/SnowSurferAllgaeu/allgaeu-snowsurf-map/station-data/schneestationen.json';
 const STATION_REFRESH_INTERVAL = 30 * 60 * 1000;
-const stationPopupHandlers = [];
 
 function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, function (char) {
@@ -696,11 +669,6 @@ async function loadSnowStations() {
             throw new Error('Ungültiges Stationsdatenformat');
         }
 
-        // Alte Popup-Handler entfernen, damit sie sich bei jedem Refresh nicht ansammeln.
-        stationPopupHandlers.forEach(function (handler) {
-            map.off('popupopen', handler);
-        });
-        stationPopupHandlers.length = 0;
         snowStations.clearLayers();
 
         data.stations.forEach(function (station) {
@@ -715,22 +683,11 @@ async function loadSnowStations() {
                 }
             );
 
-            const popup = L.popup({
-                maxWidth: 370,
-                minWidth: 300
-            }).setContent(createPopup(station));
-
-            marker.bindPopup(popup);
-
-            // Leaflet löst 'popupopen' auf der Karte aus, nicht auf dem Marker.
-            // Deshalb die Initialisierung hier an das Kartenereignis hängen.
-            const popupHandler = function (event) {
-                if (event.popup === popup) {
-                    initializePopup(popup, station);
+            marker.on('click', function () {
+                if (station.source_url && /^https:\/\//i.test(station.source_url)) {
+                    window.open(station.source_url, '_blank', 'noopener');
                 }
-            };
-            map.on('popupopen', popupHandler);
-            stationPopupHandlers.push(popupHandler);
+            });
 
             marker.addTo(snowStations);
         });
