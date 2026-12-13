@@ -1,58 +1,12 @@
-
 <!DOCTYPE html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Allgäu – Hangneigungskarte</title>
-
-<link rel="stylesheet"
- href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-
+<title>Allgäu – 3D-Hangneigungskarte</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.css">
 <style>
-html, body, #map {
-    height: 100%;
-    width: 100%;
-    margin: 0;
-}
-
-.legend {
-    background: white;
-    padding: 10px 13px;
-    line-height: 1.7;
-    border-radius: 5px;
-    box-shadow: 0 1px 5px #777;
-    font: 13px Arial, sans-serif;
-}
-
-.legend-title {
-    font-weight: bold;
-    margin-bottom: 4px;
-}
-
-.color {
-    display: inline-block;
-    width: 17px;
-    height: 13px;
-    margin-right: 7px;
-    vertical-align: middle;
-    border: 1px solid #777;
-}
-
-.opacity-control {
-    background: white;
-    padding: 10px 13px;
-    border-radius: 5px;
-    box-shadow: 0 1px 5px #777;
-    font: 13px Arial, sans-serif;
-    min-width: 180px;
-}
-
-.opacity-control input {
-    width: 180px;
-    cursor: pointer;
-}
-
+html, body, #map { height:100%; width:100%; margin:0; padding:0; }
 .station-popup {
     font: 13px Arial, sans-serif;
     line-height: 1.5;
@@ -187,115 +141,186 @@ html, body, #map {
 }
 .view-switch a:hover { text-decoration: underline; }
 
+
+.map-panel {
+    position:absolute; top:70px; right:10px; left:auto; z-index:5;
+    background:rgba(255,255,255,.96); padding:10px 12px;
+    border-radius:5px; box-shadow:0 1px 5px #777;
+    font:13px Arial,sans-serif; min-width:205px;
+}
+.map-panel label { display:block; margin:5px 0; cursor:pointer; }
+.map-panel input { cursor:pointer; }
+.map-panel .panel-title { font-weight:bold; margin-bottom:7px; }
+.map-panel .opacity-row { margin-top:9px; }
+.map-panel input[type="range"] { width:190px; }
+.view-switch-3d {
+    position:absolute; top:10px; left:10px; right:auto; z-index:5;
+    background:white; padding:9px 13px; border-radius:5px;
+    box-shadow:0 1px 5px #777; font:bold 13px Arial,sans-serif;
+}
+.view-switch-3d a { color:#1769aa; text-decoration:none; white-space:nowrap; }
+.station-marker {
+    width:17px; height:17px; border-radius:50%;
+    background:#1686d9; border:2px solid white;
+    box-shadow:0 1px 5px rgba(0,0,0,.65); cursor:pointer;
+}
+.map-status {
+    position:absolute; bottom:22px; left:10px; z-index:4;
+    background:rgba(255,255,255,.92); padding:6px 9px;
+    border-radius:4px; font:12px Arial,sans-serif;
+}
+.maplibregl-popup-content {
+    max-height:calc(100vh - 90px); overflow-y:auto;
+    font-family:Arial,sans-serif; padding:12px;
+}
+.maplibregl-popup { max-width:370px !important; }
 </style>
 </head>
-
 <body>
 <div id="map"></div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<div class="map-panel">
+    <div class="panel-title">Kartenebenen</div>
+    <label><input type="radio" name="basemap" value="topo" checked> OpenTopoMap</label>
+    <label><input type="radio" name="basemap" value="satellite"> Satellit (Esri)</label>
+    <hr>
+    <label><input type="checkbox" id="slopeToggle" checked> Hangneigung (1 m)</label>
+    <label><input type="checkbox" id="stationsToggle" checked> Schneehöhen-Messstationen</label>
+    <label><input type="checkbox" id="protectionToggle" checked> Winterliche Wildschutz- und Schongebiete</label>
+    <div class="opacity-row">
+        <b>Deckkraft Hangneigung: <span id="opacityValue">100 %</span></b><br>
+        <input id="opacitySlider" type="range" min="0" max="100" value="100" step="1">
+    </div>
+</div>
 
-<script>
-const map = L.map('map');
+<div class="view-switch-3d"><a href="index.html">← Zurück zu 2D</a></div>
+<div class="map-status">3D-Ansicht · Erweitertes Allgäu</div>
 
-// Wechsel zur 3D-Karte
-const viewSwitch = L.control({ position: 'topleft' });
-viewSwitch.onAdd = function () {
-    const div = L.DomUtil.create('div', 'view-switch');
-    div.innerHTML = '<a href="index_3d_test.html">3D-Ansicht öffnen ↗</a>';
-    L.DomEvent.disableClickPropagation(div);
-    L.DomEvent.disableScrollPropagation(div);
-    return div;
-};
-viewSwitch.addTo(map);
+<script type="module">
+import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.mjs';
 
-
-const bounds = [
-    [47.270127, 9.852793],
-    [47.767112, 10.714689]
+const REGION_BOUNDS = [[9.852793, 47.270127], [10.714689, 47.767112]];
+const REGION_CENTER = [
+    (9.852793 + 10.714689) / 2,
+    (47.270127 + 47.767112) / 2
 ];
 
-map.fitBounds(bounds);
-
-const openTopo = L.tileLayer(
-    'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-    {
-        maxZoom: 17,
-        attribution: '© OpenStreetMap-Mitwirkende, SRTM | OpenTopoMap'
+const map = new maplibregl.Map({
+    container: 'map',
+    center: REGION_CENTER,
+    zoom: 9,
+    pitch: 65,
+    bearing: -25,
+    maxPitch: 85,
+    maxZoom: 17,
+    maxBounds: REGION_BOUNDS,
+    style: {
+        version: 8,
+        sources: {
+            opentopo: {
+                type: 'raster',
+                tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png'],
+                tileSize: 256,
+                maxzoom: 17,
+                attribution: '© OpenStreetMap-Mitwirkende | OpenTopoMap'
+            },
+            satelliteSource: {
+                type: 'raster',
+                tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+                tileSize: 256,
+                maxzoom: 19,
+                attribution: 'Tiles © Esri'
+            },
+            terrainSource: {
+                type: 'raster-dem',
+                url: 'https://tiles.mapterhorn.com/tilejson.json'
+            },
+            slopeSource: {
+                type: 'raster',
+                tiles: ['tiles_extended/{z}/{x}/{y}.png'],
+                tileSize: 256,
+                minzoom: 8,
+                maxzoom: 17,
+                attribution: 'Hangneigung aus Mapterhorn-Höhendaten'
+            },
+            protectionSource: {
+                type: 'geojson',
+                data: 'schutzgebiete_bereinigt.geojson'
+            }
+        },
+        layers: [
+            { id:'opentopo', type:'raster', source:'opentopo' },
+            { id:'satellite', type:'raster', source:'satelliteSource', layout:{visibility:'none'} },
+            {
+                id:'slope', type:'raster', source:'slopeSource',
+                paint:{'raster-opacity':1, 'raster-resampling':'nearest'}
+            },
+            {
+                id:'winter-protection-fill',
+                type:'fill',
+                source:'protectionSource',
+                paint:{
+                    'fill-color':'#9b59b6',
+                    'fill-opacity':0.22
+                }
+            },
+            {
+                id:'winter-protection-line',
+                type:'line',
+                source:'protectionSource',
+                paint:{
+                    'line-color':'#8e44ad',
+                    'line-width':1.5,
+                    'line-opacity':0.9
+                }
+            }
+        ],
+        terrain: { source:'terrainSource', exaggeration:1 }
     }
-);
+});
 
-const satellite = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    {
-        maxZoom: 19,
-        attribution: 'Tiles © Esri'
-    }
-);
+map.addControl(new maplibregl.NavigationControl({
+    visualizePitch:true, showZoom:true, showCompass:true
+}), 'top-right');
+map.addControl(new maplibregl.ScaleControl({maxWidth:150, unit:'metric'}), 'bottom-right');
 
-openTopo.addTo(map);
-
-const slope = L.tileLayer(
-    'tiles_extended/{z}/{x}/{y}.png',
-    {
-        minZoom: 8,
-        maxNativeZoom: 17,
-        maxZoom: 19,
-        opacity: 1,
-        attribution: 'Hangneigung: eigene Berechnung aus Mapterhorn-Höhendaten'
-    }
-);
-
-slope.addTo(map);
-
-
-// ============================================
-// DECKKRAFT-SCHIEBEREGLER HANGNEIGUNG
-// ============================================
-
-const opacityControl = L.control({ position: 'topright' });
-
-opacityControl.onAdd = function () {
-    const div = L.DomUtil.create('div', 'opacity-control');
-
-    div.innerHTML = `
-        <label for="opacitySlider">
-            <b>Deckkraft Hangneigung: <span id="opacityValue">100 %</span></b>
-        </label>
-        <br>
-        <input id="opacitySlider"
-               type="range"
-               min="0"
-               max="100"
-               value="100"
-               step="1">
-    `;
-
-    L.DomEvent.disableClickPropagation(div);
-    L.DomEvent.disableScrollPropagation(div);
-
-    const slider = div.querySelector('#opacitySlider');
-    const value = div.querySelector('#opacityValue');
-
-    slider.addEventListener('input', function () {
-        slope.setOpacity(Number(this.value) / 100);
-        value.textContent = this.value + ' %';
-    });
-
-    return div;
-};
-
-opacityControl.addTo(map);
-
-
-// ============================================
-// SCHNEEHÖHEN-MESSSTATIONEN
-// ============================================
-
-const snowStations = L.layerGroup();
+let stationMarkers = [];
+let stationsVisible = true;
 const STATION_DATA_URL = 'https://raw.githubusercontent.com/SnowSurferAllgaeu/allgaeu-snowsurf-map/station-data/schneestationen.json';
 const STATION_REFRESH_INTERVAL = 30 * 60 * 1000;
-const stationPopupHandlers = [];
+
+function setBaseMap(value) {
+    if (!map.getLayer('opentopo') || !map.getLayer('satellite')) return;
+    map.setLayoutProperty('opentopo', 'visibility', value === 'topo' ? 'visible' : 'none');
+    map.setLayoutProperty('satellite', 'visibility', value === 'satellite' ? 'visible' : 'none');
+}
+
+document.querySelectorAll('input[name="basemap"]').forEach(input => {
+    input.addEventListener('change', () => setBaseMap(input.value));
+});
+document.getElementById('slopeToggle').addEventListener('change', function() {
+    if (map.getLayer('slope')) map.setLayoutProperty('slope', 'visibility', this.checked ? 'visible' : 'none');
+});
+document.getElementById('opacitySlider').addEventListener('input', function() {
+    const opacity = Number(this.value) / 100;
+    if (map.getLayer('slope')) map.setPaintProperty('slope', 'raster-opacity', opacity);
+    document.getElementById('opacityValue').textContent = this.value + ' %';
+});
+document.getElementById('protectionToggle').addEventListener('change', function() {
+    const visibility = this.checked ? 'visible' : 'none';
+    ['winter-protection-fill', 'winter-protection-line'].forEach(id => {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visibility);
+    });
+});
+
+document.getElementById('stationsToggle').addEventListener('change', function() {
+    stationsVisible = this.checked;
+    stationMarkers.forEach(marker => {
+        const element = marker.getElement();
+        element.style.display = stationsVisible ? '' : 'none';
+        if (!stationsVisible) marker.getPopup()?.remove();
+    });
+});
 
 function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, function (char) {
@@ -628,138 +653,59 @@ function initializePopup(popup, station) {
     changeMode('3d');
 }
 
+
 async function loadSnowStations() {
     try {
-        const response = await fetch(
-            STATION_DATA_URL + '?t=' + Date.now(),
-            { cache: 'no-store' }
-        );
-
-        if (!response.ok) {
-            throw new Error('HTTP ' + response.status);
-        }
-
+        const response = await fetch(STATION_DATA_URL + '?t=' + Date.now(), {cache:'no-store'});
+        if (!response.ok) throw new Error('HTTP ' + response.status);
         const data = await response.json();
+        if (!Array.isArray(data.stations)) throw new Error('Ungültiges Stationsdatenformat');
 
-        if (!Array.isArray(data.stations)) {
-            throw new Error('Ungültiges Stationsdatenformat');
-        }
+        // Vorhandene Marker erst nach erfolgreichem Datenabruf ersetzen.
+        stationMarkers.forEach(marker => marker.remove());
+        stationMarkers = [];
 
-        // Alte Popup-Handler entfernen, damit sie sich bei jedem Refresh nicht ansammeln.
-        stationPopupHandlers.forEach(function (handler) {
-            map.off('popupopen', handler);
-        });
-        stationPopupHandlers.length = 0;
-        snowStations.clearLayers();
+        data.stations.forEach(station => {
+            const element = document.createElement('div');
+            element.className = 'station-marker';
+            element.title = station.name;
+            if (!stationsVisible) element.style.display = 'none';
 
-        data.stations.forEach(function (station) {
-            const marker = L.circleMarker(
-                [station.lat, station.lon],
-                {
-                    radius: 8,
-                    color: '#ffffff',
-                    weight: 2,
-                    fillColor: '#1686d9',
-                    fillOpacity: 1
-                }
-            );
+            const popup = new maplibregl.Popup({
+                closeButton:true, closeOnClick:false, maxWidth:'370px',
+                offset:12
+            }).setHTML(createPopup(station));
 
-            const popup = L.popup({
-                maxWidth: 370,
-                minWidth: 300
-            }).setContent(createPopup(station));
-
-            marker.bindPopup(popup);
-
-            // Leaflet löst 'popupopen' auf der Karte aus, nicht auf dem Marker.
-            // Deshalb die Initialisierung hier an das Kartenereignis hängen.
-            const popupHandler = function (event) {
-                if (event.popup === popup) {
+            popup.on('open', function() {
+                if (!popup._stationControlsInitialized) {
                     initializePopup(popup, station);
+                    popup._stationControlsInitialized = true;
                 }
-            };
-            map.on('popupopen', popupHandler);
-            stationPopupHandlers.push(popupHandler);
+            });
 
-            marker.addTo(snowStations);
+            const marker = new maplibregl.Marker({element, anchor:'center'})
+                .setLngLat([station.lon, station.lat])
+                .setPopup(popup)
+                .addTo(map);
+
+            stationMarkers.push(marker);
         });
 
-        console.log(
-            'Schneestationen geladen:',
-            data.station_count,
-            'Generiert:',
-            data.generated_at
-        );
-
+        console.log('Schneestationen geladen:', data.station_count, 'Generiert:', data.generated_at);
     } catch (error) {
-        console.error(
-            'Schneestationen konnten nicht geladen werden:',
-            error
-        );
+        console.error('Schneestationen konnten nicht geladen werden:', error);
     }
 }
 
-loadSnowStations();
-setInterval(loadSnowStations, STATION_REFRESH_INTERVAL);
+map.on('load', function() {
+    const fit = map.cameraForBounds(REGION_BOUNDS, {padding:40, pitch:0, bearing:0});
+    if (fit && Number.isFinite(fit.zoom)) map.setMinZoom(fit.zoom - 2.0);
+    loadSnowStations();
+    setInterval(loadSnowStations, STATION_REFRESH_INTERVAL);
+    console.log('3D-Karte erfolgreich geladen.');
+});
 
-// Schneehöhen-Messstationen standardmäßig in der Karte anzeigen.
-// Die Layer-Auswahl erkennt dadurch den aktivierten Zustand ebenfalls korrekt.
-snowStations.addTo(map);
-
-// ============================================
-// EBENENAUSWAHL
-// ============================================
-
-L.control.layers(
-    {
-        'OpenTopoMap': openTopo,
-        'Satellit (Esri)': satellite
-    },
-    {
-        'Hangneigung (1 m)': slope,
-        'Schneehöhen-Messstationen': snowStations
-    },
-    { collapsed: false }
-).addTo(map);
-
-
-// ============================================
-// MASSSTAB
-// ============================================
-
-L.control.scale({
-    metric: true,
-    imperial: false
-}).addTo(map);
-
-
-// ============================================
-// HANGNEIGUNGS-LEGENDE
-// ============================================
-
-const legend = L.control({ position: 'bottomright' });
-
-legend.onAdd = function () {
-    const div = L.DomUtil.create('div', 'legend');
-
-    div.innerHTML = `
-        <div class="legend-title">Hangneigung</div>
-        <div><span class="color" style="background:transparent"></span>&lt; 10° – transparent</div>
-        <div><span class="color" style="background:rgb(225,245,220)"></span>10–15°</div>
-        <div><span class="color" style="background:rgb(190,225,155)"></span>15–20°</div>
-        <div><span class="color" style="background:rgb(55,125,55)"></span>20–25°</div>
-        <div><span class="color" style="background:rgb(245,210,65)"></span>25–30°</div>
-        <div><span class="color" style="background:rgb(225,45,40)"></span>30–35°</div>
-        <div><span class="color" style="background:rgb(185,25,25)"></span>35–40°</div>
-        <div><span class="color" style="background:rgb(115,10,15)"></span>40–45°</div>
-        <div><span class="color" style="background:rgb(45,0,5)"></span>≥ 45°</div>
-    `;
-
-    return div;
-};
-
-legend.addTo(map);
-
+map.on('error', event => console.error('MapLibre-Fehler:', event.error));
 </script>
 </body>
 </html>

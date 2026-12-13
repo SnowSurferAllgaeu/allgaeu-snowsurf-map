@@ -202,7 +202,7 @@ const map = L.map('map');
 const viewSwitch = L.control({ position: 'topleft' });
 viewSwitch.onAdd = function () {
     const div = L.DomUtil.create('div', 'view-switch');
-    div.innerHTML = '<a href="index_3d_test.html">3D-Ansicht öffnen ↗</a>';
+    div.innerHTML = '<a href="index_3d.html">3D-Ansicht öffnen ↗</a>';
     L.DomEvent.disableClickPropagation(div);
     L.DomEvent.disableScrollPropagation(div);
     return div;
@@ -247,6 +247,32 @@ const slope = L.tileLayer(
 );
 
 slope.addTo(map);
+
+
+// ============================================
+// WINTERLICHE WILDSCHUTZ- UND SCHONGEBIETE
+// ============================================
+
+const winterProtection = L.geoJSON(null, {
+    style: {
+        color: '#8e44ad',
+        weight: 1.5,
+        opacity: 0.9,
+        fillColor: '#9b59b6',
+        fillOpacity: 0.22
+    },
+    interactive: false
+}).addTo(map);
+
+fetch('schutzgebiete_bereinigt.geojson')
+    .then(response => {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+    })
+    .then(data => winterProtection.addData(data))
+    .catch(error => console.error('Schutzgebiete konnten nicht geladen werden:', error));
+
+
 
 
 // ============================================
@@ -717,7 +743,8 @@ L.control.layers(
     },
     {
         'Hangneigung (1 m)': slope,
-        'Schneehöhen-Messstationen': snowStations
+        'Schneehöhen-Messstationen': snowStations,
+        'Winterliche Wildschutz- und Schongebiete': winterProtection
     },
     { collapsed: false }
 ).addTo(map);
