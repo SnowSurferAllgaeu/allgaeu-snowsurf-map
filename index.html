@@ -293,6 +293,9 @@ opacityControl.addTo(map);
 // ============================================
 
 const snowStations = L.layerGroup();
+const STATION_DATA_URL = 'https://raw.githubusercontent.com/SnowSurferAllgaeu/allgaeu-snowsurf-map/station-data/schneestationen.json';
+const STATION_REFRESH_INTERVAL = 30 * 60 * 1000;
+const stationPopupHandlers = [];
 
 function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, function (char) {
@@ -628,7 +631,7 @@ function initializePopup(popup, station) {
 async function loadSnowStations() {
     try {
         const response = await fetch(
-            'schneestationen.json?t=' + Date.now(),
+            STATION_DATA_URL + '?t=' + Date.now(),
             { cache: 'no-store' }
         );
 
@@ -642,6 +645,11 @@ async function loadSnowStations() {
             throw new Error('Ungültiges Stationsdatenformat');
         }
 
+        // Alte Popup-Handler entfernen, damit sie sich bei jedem Refresh nicht ansammeln.
+        stationPopupHandlers.forEach(function (handler) {
+            map.off('popupopen', handler);
+        });
+        stationPopupHandlers.length = 0;
         snowStations.clearLayers();
 
         data.stations.forEach(function (station) {
@@ -665,11 +673,13 @@ async function loadSnowStations() {
 
             // Leaflet löst 'popupopen' auf der Karte aus, nicht auf dem Marker.
             // Deshalb die Initialisierung hier an das Kartenereignis hängen.
-            map.on('popupopen', function (event) {
+            const popupHandler = function (event) {
                 if (event.popup === popup) {
                     initializePopup(popup, station);
                 }
-            });
+            };
+            map.on('popupopen', popupHandler);
+            stationPopupHandlers.push(popupHandler);
 
             marker.addTo(snowStations);
         });
@@ -690,6 +700,7 @@ async function loadSnowStations() {
 }
 
 loadSnowStations();
+setInterval(loadSnowStations, STATION_REFRESH_INTERVAL);
 
 
 // ============================================
