@@ -785,7 +785,22 @@ legend.onAdd = function () {
     return div;
 };
 
-legend.addTo(map);
+// Legende nur anzeigen, solange der Hangneigungs-Layer aktiv ist.
+if (map.hasLayer(slope)) {
+    legend.addTo(map);
+}
+
+map.on('overlayadd', function (event) {
+    if (event.layer === slope && !map.hasLayer(legend)) {
+        legend.addTo(map);
+    }
+});
+
+map.on('overlayremove', function (event) {
+    if (event.layer === slope) {
+        legend.remove();
+    }
+});
 
 </script>
 </body>

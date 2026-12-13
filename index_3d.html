@@ -187,6 +187,19 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
     background:rgba(255,255,255,.92); padding:6px 9px;
     border-radius:4px; font:12px Arial,sans-serif;
 }
+.slope-legend {
+    position:absolute; right:10px; bottom:62px; z-index:4;
+    background:rgba(255,255,255,.96); padding:9px 12px;
+    border-radius:5px; box-shadow:0 1px 5px #777;
+    font:12px/1.6 Arial,sans-serif; color:#222;
+    pointer-events:none;
+}
+.slope-legend-title { font-weight:bold; margin-bottom:3px; }
+.slope-legend-row { white-space:nowrap; }
+.slope-legend-color {
+    display:inline-block; width:15px; height:11px;
+    margin-right:6px; vertical-align:middle; border:1px solid #777;
+}
 .maplibregl-popup-content {
     max-height:calc(100vh - 90px); overflow-y:auto;
     font-family:Arial,sans-serif; padding:12px;
@@ -220,6 +233,18 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
 
 <div class="view-switch-3d"><a href="index.html">← Zurück zu 2D</a></div>
 <div class="map-status">3D-Ansicht · Erweitertes Allgäu</div>
+<div class="slope-legend" id="slopeLegend">
+    <div class="slope-legend-title">Hangneigung</div>
+    <div class="slope-legend-row"><span class="slope-legend-color" style="background:transparent"></span>&lt; 10° – transparent</div>
+    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,245,220)"></span>10–15°</div>
+    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(190,225,155)"></span>15–20°</div>
+    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(55,125,55)"></span>20–25°</div>
+    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(245,210,65)"></span>25–30°</div>
+    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,45,40)"></span>30–35°</div>
+    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(185,25,25)"></span>35–40°</div>
+    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(115,10,15)"></span>40–45°</div>
+    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(45,0,5)"></span>≥ 45°</div>
+</div>
 
 <script type="module">
 import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.mjs';
@@ -333,9 +358,22 @@ function setBaseMap(value) {
 document.querySelectorAll('input[name="basemap"]').forEach(input => {
     input.addEventListener('change', () => setBaseMap(input.value));
 });
-document.getElementById('slopeToggle').addEventListener('change', function() {
-    if (map.getLayer('slope')) map.setLayoutProperty('slope', 'visibility', this.checked ? 'visible' : 'none');
+const slopeToggle = document.getElementById('slopeToggle');
+const slopeLegend = document.getElementById('slopeLegend');
+
+function updateSlopeVisibility(visible) {
+    if (map.getLayer('slope')) {
+        map.setLayoutProperty('slope', 'visibility', visible ? 'visible' : 'none');
+    }
+    slopeLegend.style.display = visible ? 'block' : 'none';
+}
+
+slopeToggle.addEventListener('change', function() {
+    updateSlopeVisibility(this.checked);
 });
+
+// Anfangszustand mit dem standardmäßig aktivierten Layer synchronisieren.
+updateSlopeVisibility(slopeToggle.checked);
 document.getElementById('opacitySlider').addEventListener('input', function() {
     const opacity = Number(this.value) / 100;
     if (map.getLayer('slope')) map.setPaintProperty('slope', 'raster-opacity', opacity);
