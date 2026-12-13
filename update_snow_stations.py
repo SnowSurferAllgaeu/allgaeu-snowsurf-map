@@ -8,7 +8,14 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 
-OUTPUT = Path(r"D:\Allgaeu_Karte\schneestationen.json")
+# Standardmäßig liegt die JSON-Datei im selben Ordner wie dieses Skript.
+# Für GitHub Actions kann über SNOW_OUTPUT ein anderer Pfad gesetzt werden.
+import os
+
+OUTPUT = Path(os.environ.get(
+    "SNOW_OUTPUT",
+    str(Path(__file__).resolve().parent / "schneestationen.json")
+))
 
 STATIONS = [
     {

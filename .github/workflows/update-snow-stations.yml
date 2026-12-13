@@ -1,0 +1,48 @@
+name: Update snow station data
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-snow-station-data
+  cancel-in-progress: false
+
+jobs:
+  update-stations:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch current station data
+        run: python update_snow_stations.py
+
+      - name: Publish only the latest JSON file to station-data branch
+        shell: bash
+        run: |
+          set -e
+          cp schneestationen.json "$RUNNER_TEMP/schneestationen.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Einen frischen, einzelnen Commit erstellen, damit die Datenhistorie
+          # nicht bei jedem 30-Minuten-Lauf immer weiter anwächst.
+          git checkout --orphan station-data-publish
+          git rm -rf . >/dev/null 2>&1 || true
+          cp "$RUNNER_TEMP/schneestationen.json" ./schneestationen.json
+          git add schneestationen.json
+          git commit -m "Update snow station data"
+          git push --force origin HEAD:station-data
