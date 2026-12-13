@@ -177,6 +177,13 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
     box-shadow:0 1px 5px #777; font:bold 13px Arial,sans-serif;
 }
 .view-switch-3d a { color:#1769aa; text-decoration:none; white-space:nowrap; }
+.refresh-link-3d {
+    position:absolute; top:56px; left:10px; right:auto; z-index:5;
+    background:white; padding:9px 13px; border-radius:5px;
+    box-shadow:0 1px 5px #777; font:bold 13px Arial,sans-serif;
+}
+.refresh-link-3d a { color:#1769aa; text-decoration:none; white-space:nowrap; }
+.refresh-link-3d a:hover { text-decoration:underline; }
 .station-marker {
     width:17px; height:17px; border-radius:50%;
     background:#1686d9; border:2px solid white;
@@ -232,6 +239,7 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
 </div>
 
 <div class="view-switch-3d"><a href="index.html">← Zurück zu 2D</a></div>
+<div class="refresh-link-3d"><a href="https://github.com/SnowSurferAllgaeu/allgaeu-snowsurf-map/actions/workflows/update-snow-stations.yml" target="_blank" rel="noopener">Schneehöhen aktualisieren ↗</a></div>
 <div class="map-status">3D-Ansicht · Erweitertes Allgäu</div>
 <div class="slope-legend" id="slopeLegend">
     <div class="slope-legend-title">Hangneigung</div>
