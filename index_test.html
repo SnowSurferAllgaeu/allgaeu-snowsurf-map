@@ -702,6 +702,9 @@ async function loadSnowStations() {
 loadSnowStations();
 setInterval(loadSnowStations, STATION_REFRESH_INTERVAL);
 
+// Schneehöhen-Messstationen standardmäßig in der Karte anzeigen.
+// Die Layer-Auswahl erkennt dadurch den aktivierten Zustand ebenfalls korrekt.
+snowStations.addTo(map);
 
 // ============================================
 // EBENENAUSWAHL
