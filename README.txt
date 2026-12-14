@@ -1,15 +1,14 @@
-SnowSurfMap Allgäu – Overlay-Update v3
+SnowSurfMap Allgäu – Overlay-Update v4
 
 Änderungen:
-- Parkplätze: kleine blaue P-Symbole (2D und 3D) statt neutraler Punkte.
-- Skitouren: nur blaue gestrichelte Linien, keine Tour-Symbole.
-- Schneeschuhtouren: nur blaue gepunktete Linien, keine Tour-Symbole.
-- Lifte: nur schwarze, durchgezogene Linien; Stations-/Pylonenpunkte werden nicht dargestellt.
+- Gipfel werden erst ab Zoom 13 eingeblendet und bis Zoom 15 weich vollständig sichtbar.
+- Gipfel-Layer enthält nur benannte natural=peak-Objekte; namenlose Objekte und generische "Gipfel"-Einträge sind entfernt.
+- Schneeschuhtouren sind heller blau (#69bfff), Skitouren bleiben dunkler blau.
+- 2D/3D-Ansichtswechsel überträgt den aktuellen Ebenenstatus zusätzlich in der URL und speichert ihn in localStorage.
+- Neue Gipfeldaten-Datei: gipfel.geojson.
 
 Einbau:
-1. index.html und index_3d.html im GitHub-Repository ersetzen.
-2. Die zehn GeoJSON-Dateien in den Repository-Hauptordner kopieren/ersetzen.
-3. Bestehende Dateien schutzgebiete_bereinigt.geojson und tiles_extended NICHT löschen.
-4. Commit und Push in GitHub Desktop.
-
-Hinweis: tour_icons.geojson wird nicht mehr benötigt und kann im Repository verbleiben oder gelöscht werden; die Karten laden es nicht mehr.
+- index.html und index_3d.html ersetzen.
+- gipfel.geojson zusätzlich in den Repository-Hauptordner legen.
+- Die übrigen GeoJSON-Dateien können unverändert bleiben.
+- schutzgebiete_bereinigt.geojson und tiles_extended unbedingt behalten.

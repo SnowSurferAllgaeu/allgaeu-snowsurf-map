@@ -214,10 +214,21 @@ html, body, #map {
 const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v2';
 function readLayerSettings() {
     const defaults = { basemap:'satellite', slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:true, parking:false, skitours:false, snowshoe:false, pistes:false, lifts:false };
-    try { return { ...defaults, ...JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}') }; }
-    catch (_) { return defaults; }
+    let stored = {};
+    try { stored = JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}'); } catch (_) {}
+    try {
+        const fromUrl = new URLSearchParams(window.location.search).get('layers');
+        if (fromUrl) {
+            const incoming = JSON.parse(fromUrl);
+            if (incoming && typeof incoming === 'object') stored = { ...stored, ...incoming };
+        }
+    } catch (_) {}
+    return { ...defaults, ...stored };
 }
 const layerSettings = readLayerSettings();
+function buildViewSwitchUrl(file) {
+    return file + '?layers=' + encodeURIComponent(JSON.stringify(layerSettings));
+}
 function saveLayerSettings() {
     try { localStorage.setItem(LAYER_SETTINGS_KEY, JSON.stringify(layerSettings)); }
     catch (error) { console.warn('Layer-Einstellungen konnten nicht gespeichert werden:', error); }
@@ -231,6 +242,8 @@ const viewSwitch = L.control({ position: 'topleft' });
 viewSwitch.onAdd = function () {
     const div = L.DomUtil.create('div', 'view-switch');
     div.innerHTML = '<a href="index_3d.html">3D-Ansicht öffnen ↗</a>';
+    const link = div.querySelector('a');
+    link.addEventListener('click', function () { this.href = buildViewSwitchUrl('index_3d.html'); });
     L.DomEvent.disableClickPropagation(div);
     L.DomEvent.disableScrollPropagation(div);
     return div;
@@ -767,7 +780,7 @@ const osmOverlayDefs = [
   ['water','Gewässer','gewaesser.geojson'],
   ['hiking','Wanderwege','wanderwege.geojson'],
   ['roads','Straßen & Wege','strassen_wege.geojson'],
-  ['peaks','Gipfel','gipfel_hoehenpunkte.geojson'],
+  ['peaks','Gipfel','gipfel.geojson'],
   ['parking','Parkplätze','parkplaetze.geojson'],
   ['skitours','Skitouren','skitouren.geojson'],
   ['snowshoe','Schneeschuhtouren','schneeschuhwege.geojson'],
@@ -785,7 +798,7 @@ function makeOsmStyle(key, feature) {
   if (key === 'peaks') return {color:'#111',weight:0.7,fillColor:'#111',fillOpacity:1,radius:2.5};
   if (key === 'parking') return {color:'#1267b1',weight:1.2,opacity:0.9,fillColor:'#d9ecff',fillOpacity:0.25,radius:4};
   if (key === 'skitours') return {color:'#087bd3',weight:3,opacity:0.95,dashArray:'9 7'};
-  if (key === 'snowshoe') return {color:'#087bd3',weight:3,opacity:0.95,dashArray:'1 6'};
+  if (key === 'snowshoe') return {color:'#69bfff',weight:3,opacity:0.98,dashArray:'1 6'};
   if (key === 'pistes') {
     const c = {novice:'#159447',easy:'#159447',intermediate:'#2478d4',advanced:'#d83232',expert:'#222',freeride:'#a64ac9'};
     return {color:c[p['piste:difficulty']] || '#777',weight:3,opacity:0.9};
@@ -795,7 +808,7 @@ function makeOsmStyle(key, feature) {
 }
 const osmZoomRanges = {
   forest:[10,12], water:[9,11], hiking:[11,13], roads:[10,13],
-  peaks:[11,13], parking:[10,12], skitours:[9,11], snowshoe:[9,11],
+  peaks:[13,15], parking:[10,12], skitours:[9,11], snowshoe:[9,11],
   pistes:[10,12], lifts:[10,12]
 };
 function updateOsmZoom() {
@@ -820,7 +833,11 @@ function updateOsmZoom() {
 osmOverlayDefs.forEach(([key,label,file]) => {
   const layer = L.geoJSON(null, {
     filter: f => {
-      if (key === 'peaks') return f.geometry && f.geometry.type === 'Point' && f.properties && f.properties.natural === 'peak';
+      if (key === 'peaks') {
+        const p = f.properties || {};
+        const name = String(p.name || '').trim();
+        return f.geometry && f.geometry.type === 'Point' && p.natural === 'peak' && name !== '' && name.toLocaleLowerCase('de-DE') !== 'gipfel';
+      }
       if (key === 'lifts') return f.geometry && ['LineString','MultiLineString'].includes(f.geometry.type);
       return true;
     },
