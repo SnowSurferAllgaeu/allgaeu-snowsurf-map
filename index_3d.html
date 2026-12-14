@@ -519,7 +519,10 @@ function addOsmLayers() {
        const waterLineOpacity=zoomOpacity('waterLine');
        map.addLayer({
          id:'osm-water-line',type:'line',source:sourceId,
-         filter:['in',['geometry-type'],'LineString','MultiLineString'],
+         filter:['any',
+           ['==',['geometry-type'],'LineString'],
+           ['==',['geometry-type'],'MultiLineString']
+         ],
          paint:{'line-color':'#238bd1','line-width':1.4,'line-opacity':zoomOpacity('waterLine',0.8)},
          layout:{visibility:vis}
        });
