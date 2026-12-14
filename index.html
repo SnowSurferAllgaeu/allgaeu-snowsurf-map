@@ -189,6 +189,19 @@ html, body, #map {
 
  .tour-route-icon { font-size:18px; text-shadow:0 0 3px white,0 0 5px white; background:transparent; border:0; }
 .leaflet-interactive { transition: opacity .35s ease, fill-opacity .35s ease; }
+
+.leaflet-tooltip.summit-label {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    color: #111;
+    font: 600 11px/1.2 Arial, sans-serif;
+    padding: 0;
+    white-space: nowrap;
+    text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff, 0 0 3px #fff;
+}
+.leaflet-tooltip.summit-label:before { display:none; }
+
 </style>
 </head>
 
@@ -754,7 +767,7 @@ const osmOverlayDefs = [
   ['water','Gewässer','gewaesser.geojson'],
   ['hiking','Wanderwege','wanderwege.geojson'],
   ['roads','Straßen & Wege','strassen_wege.geojson'],
-  ['peaks','Gipfel & Höhenpunkte','gipfel_hoehenpunkte.geojson'],
+  ['peaks','Gipfel','gipfel_hoehenpunkte.geojson'],
   ['parking','Parkplätze','parkplaetze.geojson'],
   ['skitours','Skitouren','skitouren.geojson'],
   ['snowshoe','Schneeschuhtouren','schneeschuhwege.geojson'],
@@ -769,20 +782,20 @@ function makeOsmStyle(key, feature) {
   if (key === 'water') return {color:'#238bd1',weight:1.5,opacity:0.8,fillColor:'#55b8e8',fillOpacity:0.28};
   if (key === 'hiking') return {color:'#f4f1e8',weight:1.5,opacity:0.85,dashArray:'3 3'};
   if (key === 'roads') return {color:'#f5a623',weight:1.5,opacity:0.75};
-  if (key === 'peaks') return {color:'#7d1f1f',weight:1,fillColor:'#fff',fillOpacity:0.95,radius:5};
-  if (key === 'parking') return {color:'#333',weight:1,fillColor:'#fff',fillOpacity:0.9,radius:4};
+  if (key === 'peaks') return {color:'#111',weight:0.7,fillColor:'#111',fillOpacity:1,radius:2.5};
+  if (key === 'parking') return {color:'#1267b1',weight:1.2,opacity:0.9,fillColor:'#d9ecff',fillOpacity:0.25,radius:4};
   if (key === 'skitours') return {color:'#087bd3',weight:3,opacity:0.95,dashArray:'9 7'};
-  if (key === 'snowshoe') return {color:'#00a6d6',weight:3,opacity:0.95,dashArray:'2 7'};
+  if (key === 'snowshoe') return {color:'#087bd3',weight:3,opacity:0.95,dashArray:'1 6'};
   if (key === 'pistes') {
     const c = {novice:'#159447',easy:'#159447',intermediate:'#2478d4',advanced:'#d83232',expert:'#222',freeride:'#a64ac9'};
     return {color:c[p['piste:difficulty']] || '#777',weight:3,opacity:0.9};
   }
-  if (key === 'lifts') return {color:'#333',weight:2,opacity:0.85,dashArray:'5 3'};
+  if (key === 'lifts') return {color:'#111111',weight:2.2,opacity:0.95};
   return {};
 }
 const osmZoomRanges = {
   forest:[10,12], water:[9,11], hiking:[11,13], roads:[10,13],
-  peaks:[8,10], parking:[10,12], skitours:[9,11], snowshoe:[9,11],
+  peaks:[11,13], parking:[10,12], skitours:[9,11], snowshoe:[9,11],
   pistes:[10,12], lifts:[10,12]
 };
 function updateOsmZoom() {
@@ -795,22 +808,36 @@ function updateOsmZoom() {
         const base = makeOsmStyle(key,l.feature);
         l.setStyle({opacity:(base.opacity ?? 1)*opacity, fillOpacity:(base.fillOpacity ?? 0)*opacity});
       }
-      if (l.setRadius) l.setStyle({opacity:opacity,fillOpacity:0.95*opacity});
+      if (l.setRadius) l.setStyle({opacity:opacity,fillOpacity:opacity});
+      if (key === 'parking' && l.setOpacity) { l.setOpacity(opacity); const el=l.getElement && l.getElement(); if(el) el.style.opacity=String(opacity); }
+      if (key === 'peaks' && l.getTooltip && l.getTooltip()) {
+        const el=l.getTooltip().getElement();
+        if(el) el.style.opacity=String(opacity);
+      }
     });
   }
 }
 osmOverlayDefs.forEach(([key,label,file]) => {
   const layer = L.geoJSON(null, {
+    filter: f => {
+      if (key === 'peaks') return f.geometry && f.geometry.type === 'Point' && f.properties && f.properties.natural === 'peak';
+      if (key === 'lifts') return f.geometry && ['LineString','MultiLineString'].includes(f.geometry.type);
+      return true;
+    },
     style: f => makeOsmStyle(key,f),
     pointToLayer: (f,latlng) => {
       if (key === 'peaks') {
         const m = L.circleMarker(latlng,makeOsmStyle(key,f));
         const p=f.properties||{};
         const text=[p.name,p.ele ? p.ele+' m' : null].filter(Boolean).join(' · ');
-        if(text) m.bindTooltip(text);
+        if(text) {
+          const label=document.createElement('span');
+          label.textContent=text;
+          m.bindTooltip(label,{permanent:true,direction:'right',offset:[4,0],className:'summit-label',opacity:1});
+        }
         return m;
       }
-      if (key === 'parking') return L.circleMarker(latlng,makeOsmStyle(key,f));
+      if (key === 'parking') return L.marker(latlng,{icon:L.divIcon({className:'parking-p-icon',html:'<span style="display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#1267b1;color:#fff;border:1.5px solid #fff;box-shadow:0 1px 3px #333;font:bold 12px Arial,sans-serif;">P</span>',iconSize:[18,18],iconAnchor:[9,9]})});
       return L.circleMarker(latlng,{radius:3,color:'#238bd1',fillOpacity:0.8});
     }
   });
@@ -822,17 +849,6 @@ osmOverlayDefs.forEach(([key,label,file]) => {
 });
 map.on('zoomend',updateOsmZoom);
 
-// Symbole in regelmäßigen Abständen entlang der Touren
-const tourIconLayers = {
-  skitours:L.geoJSON(null,{filter:f=>f.properties.kind==='ski',pointToLayer:(f,ll)=>L.marker(ll,{icon:L.divIcon({className:'tour-route-icon',html:'⛷',iconSize:[22,22],iconAnchor:[11,11]})})}),
-  snowshoe:L.geoJSON(null,{filter:f=>f.properties.kind==='snowshoe',pointToLayer:(f,ll)=>L.marker(ll,{icon:L.divIcon({className:'tour-route-icon',html:'🥾',iconSize:[22,22],iconAnchor:[11,11]})})})
-};
-fetch('tour_icons.geojson').then(r=>r.json()).then(d=>{
-  tourIconLayers.skitours.addData(d); tourIconLayers.snowshoe.addData(d);
-  if(layerSettings.skitours) tourIconLayers.skitours.addTo(map);
-  if(layerSettings.snowshoe) tourIconLayers.snowshoe.addTo(map);
-}).catch(console.error);
-
 // ============================================
 // EBENENAUSWAHL
 // ============================================
@@ -843,7 +859,6 @@ const overlayControlObjects = {
     'Winterliche Wildschutz- und Schongebiete': winterProtection
 };
 osmOverlayDefs.forEach(([key,label]) => { overlayControlObjects[label] = osmLayers[key]; });
-overlayControlObjects['Tour-Symbole'] = tourIconLayer;
 L.control.layers(
     { 'OpenTopoMap': openTopo, 'Satellit (Esri)': satellite },
     overlayControlObjects,
@@ -859,15 +874,13 @@ map.on('overlayadd', function(event) {
     if (event.layer === snowStations) layerSettings.stations = true;
     if (event.layer === winterProtection) layerSettings.protection = true;
     osmOverlayDefs.forEach(([key]) => { if(event.layer===osmLayers[key]) layerSettings[key]=true; });
-        saveLayerSettings();
+    saveLayerSettings();
 });
 map.on('overlayremove', function(event) {
     if (event.layer === slope) layerSettings.slope = false;
     if (event.layer === snowStations) layerSettings.stations = false;
     if (event.layer === winterProtection) layerSettings.protection = false;
     osmOverlayDefs.forEach(([key]) => { if(event.layer===osmLayers[key]) layerSettings[key]=false; });
-    if(event.layer===osmLayers.skitours) map.removeLayer(tourIconLayers.skitours);
-    if(event.layer===osmLayers.snowshoe) map.removeLayer(tourIconLayers.snowshoe);
     saveLayerSettings();
 });
 
