@@ -806,10 +806,15 @@ function makeOsmStyle(key, feature) {
   if (key === 'lifts') return {color:'#111111',weight:2.2,opacity:0.95};
   return {};
 }
+// Linienhafte OSM-Overlays erscheinen bewusst erst bei größerem Zoom.
+// Die Werte geben den Zoom an, ab dem das Einblenden beginnt bzw. vollendet ist.
 const osmZoomRanges = {
-  forest:[10,12], water:[9,11], hiking:[11,13], roads:[10,13],
-  peaks:[13,15], parking:[10,12], skitours:[9,11], snowshoe:[9,11],
-  pistes:[10,12], lifts:[10,12]
+  forest:[10,12], forestLine:[12,14],
+  water:[9,11], waterLine:[12,14],
+  hiking:[13,15], roads:[13,16],
+  peaks:[13,15], parking:[10,12],
+  skitours:[12,14], snowshoe:[12,14],
+  pistes:[12,14], lifts:[12,14]
 };
 function updateOsmZoom() {
   const z = map.getZoom();
@@ -819,7 +824,18 @@ function updateOsmZoom() {
     layer.eachLayer(l => {
       if (l.setStyle) {
         const base = makeOsmStyle(key,l.feature);
-        l.setStyle({opacity:(base.opacity ?? 1)*opacity, fillOpacity:(base.fillOpacity ?? 0)*opacity});
+        let strokeOpacity = opacity;
+        let areaOpacity = opacity;
+        const geometryType = l.feature && l.feature.geometry && l.feature.geometry.type;
+        if (key === 'forest') strokeOpacity = zoomFade(z, ...osmZoomRanges.forestLine);
+        if (key === 'water') {
+          strokeOpacity = zoomFade(z, ...osmZoomRanges.waterLine);
+          if (geometryType === 'LineString' || geometryType === 'MultiLineString') areaOpacity = 0;
+        }
+        l.setStyle({
+          opacity:(base.opacity ?? 1)*strokeOpacity,
+          fillOpacity:(base.fillOpacity ?? 0)*areaOpacity
+        });
       }
       if (l.setRadius) l.setStyle({opacity:opacity,fillOpacity:opacity});
       if (key === 'parking' && l.setOpacity) { l.setOpacity(opacity); const el=l.getElement && l.getElement(); if(el) el.style.opacity=String(opacity); }
