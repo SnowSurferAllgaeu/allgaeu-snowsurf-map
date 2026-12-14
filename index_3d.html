@@ -249,6 +249,26 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
 <script type="module">
 import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.mjs';
 
+const STORAGE_KEY = 'allgaeu-map-layer-settings-v1';
+function readLayerSettings() {
+    const defaults = { basemap: 'topo', slope: true, stations: true, protection: true, opacity: 100 };
+    try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        return {
+            basemap: saved.basemap === 'satellite' ? 'satellite' : 'topo',
+            slope: typeof saved.slope === 'boolean' ? saved.slope : defaults.slope,
+            stations: typeof saved.stations === 'boolean' ? saved.stations : defaults.stations,
+            protection: typeof saved.protection === 'boolean' ? saved.protection : defaults.protection,
+            opacity: Number.isFinite(Number(saved.opacity)) ? Math.max(0, Math.min(100, Number(saved.opacity))) : defaults.opacity
+        };
+    } catch (e) { return defaults; }
+}
+const layerSettings = readLayerSettings();
+function saveLayerSettings() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(layerSettings)); }
+    catch (e) { console.warn('Layer-Einstellungen konnten nicht gespeichert werden:', e); }
+}
+
 const mapPanel = document.getElementById('mapPanel');
 const mapPanelToggle = document.getElementById('mapPanelToggle');
 
@@ -345,7 +365,7 @@ map.addControl(new maplibregl.NavigationControl({
 map.addControl(new maplibregl.ScaleControl({maxWidth:150, unit:'metric'}), 'bottom-right');
 
 let stationMarkers = [];
-let stationsVisible = true;
+let stationsVisible = layerSettings.stations;
 const STATION_DATA_URL = 'https://raw.githubusercontent.com/SnowSurferAllgaeu/allgaeu-snowsurf-map/station-data/schneestationen.json';
 const STATION_REFRESH_INTERVAL = 30 * 60 * 1000;
 
@@ -356,10 +376,20 @@ function setBaseMap(value) {
 }
 
 document.querySelectorAll('input[name="basemap"]').forEach(input => {
-    input.addEventListener('change', () => setBaseMap(input.value));
+    input.checked = input.value === layerSettings.basemap;
+    input.addEventListener('change', () => {
+        setBaseMap(input.value);
+        layerSettings.basemap = input.value;
+        saveLayerSettings();
+    });
 });
 const slopeToggle = document.getElementById('slopeToggle');
 const slopeLegend = document.getElementById('slopeLegend');
+slopeToggle.checked = layerSettings.slope;
+document.getElementById('stationsToggle').checked = layerSettings.stations;
+document.getElementById('protectionToggle').checked = layerSettings.protection;
+document.getElementById('opacitySlider').value = layerSettings.opacity;
+document.getElementById('opacityValue').textContent = layerSettings.opacity + ' %';
 
 function updateSlopeVisibility(visible) {
     if (map.getLayer('slope')) {
@@ -370,6 +400,8 @@ function updateSlopeVisibility(visible) {
 
 slopeToggle.addEventListener('change', function() {
     updateSlopeVisibility(this.checked);
+    layerSettings.slope = this.checked;
+    saveLayerSettings();
 });
 
 // Anfangszustand mit dem standardmäßig aktivierten Layer synchronisieren.
@@ -378,16 +410,22 @@ document.getElementById('opacitySlider').addEventListener('input', function() {
     const opacity = Number(this.value) / 100;
     if (map.getLayer('slope')) map.setPaintProperty('slope', 'raster-opacity', opacity);
     document.getElementById('opacityValue').textContent = this.value + ' %';
+    layerSettings.opacity = Number(this.value);
+    saveLayerSettings();
 });
 document.getElementById('protectionToggle').addEventListener('change', function() {
     const visibility = this.checked ? 'visible' : 'none';
     ['winter-protection-fill', 'winter-protection-line'].forEach(id => {
         if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visibility);
     });
+    layerSettings.protection = this.checked;
+    saveLayerSettings();
 });
 
 document.getElementById('stationsToggle').addEventListener('change', function() {
     stationsVisible = this.checked;
+    layerSettings.stations = this.checked;
+    saveLayerSettings();
     stationMarkers.forEach(marker => {
         const element = marker.getElement();
         element.style.display = stationsVisible ? '' : 'none';
@@ -763,6 +801,18 @@ async function loadSnowStations() {
 }
 
 map.on('load', function() {
+    // Gespeicherte Einstellungen beim Öffnen der 3D-Karte anwenden.
+    setBaseMap(layerSettings.basemap);
+    updateSlopeVisibility(layerSettings.slope);
+    if (map.getLayer('slope')) map.setPaintProperty('slope', 'raster-opacity', layerSettings.opacity / 100);
+    const protectionVisibility = layerSettings.protection ? 'visible' : 'none';
+    ['winter-protection-fill', 'winter-protection-line'].forEach(id => {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', protectionVisibility);
+    });
+    stationsVisible = layerSettings.stations;
+    document.getElementById('stationsToggle').checked = stationsVisible;
+    saveLayerSettings();
+
     const fit = map.cameraForBounds(REGION_BOUNDS, {padding:40, pitch:0, bearing:0});
     if (fit && Number.isFinite(fit.zoom)) map.setMinZoom(fit.zoom - 2.0);
     loadSnowStations();

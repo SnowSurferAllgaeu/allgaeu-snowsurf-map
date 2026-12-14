@@ -196,6 +196,26 @@ html, body, #map {
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
+const STORAGE_KEY = 'allgaeu-map-layer-settings-v1';
+function readLayerSettings() {
+    const defaults = { basemap: 'topo', slope: true, stations: true, protection: true, opacity: 100 };
+    try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        return {
+            basemap: saved.basemap === 'satellite' ? 'satellite' : 'topo',
+            slope: typeof saved.slope === 'boolean' ? saved.slope : defaults.slope,
+            stations: typeof saved.stations === 'boolean' ? saved.stations : defaults.stations,
+            protection: typeof saved.protection === 'boolean' ? saved.protection : defaults.protection,
+            opacity: Number.isFinite(Number(saved.opacity)) ? Math.max(0, Math.min(100, Number(saved.opacity))) : defaults.opacity
+        };
+    } catch (e) { return defaults; }
+}
+const layerSettings = readLayerSettings();
+function saveLayerSettings() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(layerSettings)); }
+    catch (e) { console.warn('Layer-Einstellungen konnten nicht gespeichert werden:', e); }
+}
+
 const map = L.map('map');
 
 // Wechsel zur 3D-Karte
@@ -232,7 +252,8 @@ const satellite = L.tileLayer(
     }
 );
 
-openTopo.addTo(map);
+if (layerSettings.basemap === 'satellite') satellite.addTo(map);
+else openTopo.addTo(map);
 
 const slope = L.tileLayer(
     'tiles_extended/{z}/{x}/{y}.png',
@@ -245,7 +266,8 @@ const slope = L.tileLayer(
     }
 );
 
-slope.addTo(map);
+slope.setOpacity(layerSettings.opacity / 100);
+if (layerSettings.slope) slope.addTo(map);
 
 
 // ============================================
@@ -261,7 +283,8 @@ const winterProtection = L.geoJSON(null, {
         fillOpacity: 0.22
     },
     interactive: false
-}).addTo(map);
+});
+if (layerSettings.protection) winterProtection.addTo(map);
 
 fetch('schutzgebiete_bereinigt.geojson')
     .then(response => {
@@ -305,12 +328,16 @@ opacityControl.onAdd = function () {
     slider.addEventListener('input', function () {
         slope.setOpacity(Number(this.value) / 100);
         value.textContent = this.value + ' %';
+        layerSettings.opacity = Number(this.value);
+        saveLayerSettings();
     });
 
     return div;
 };
 
 opacityControl.addTo(map);
+document.getElementById('opacitySlider').value = layerSettings.opacity;
+document.getElementById('opacityValue').textContent = layerSettings.opacity + ' %';
 
 
 // ============================================
@@ -712,7 +739,7 @@ setInterval(loadSnowStations, STATION_REFRESH_INTERVAL);
 
 // Schneehöhen-Messstationen standardmäßig in der Karte anzeigen.
 // Die Layer-Auswahl erkennt dadurch den aktivierten Zustand ebenfalls korrekt.
-snowStations.addTo(map);
+if (layerSettings.stations) snowStations.addTo(map);
 
 // ============================================
 // EBENENAUSWAHL
@@ -731,6 +758,24 @@ L.control.layers(
     { collapsed: true }
 ).addTo(map);
 
+// Gemeinsame Layer-Einstellungen mit der 3D-Karte synchronisieren.
+map.on('baselayerchange', function (event) {
+    layerSettings.basemap = event.layer === satellite ? 'satellite' : 'topo';
+    saveLayerSettings();
+});
+map.on('overlayadd', function (event) {
+    if (event.layer === slope) layerSettings.slope = true;
+    if (event.layer === snowStations) layerSettings.stations = true;
+    if (event.layer === winterProtection) layerSettings.protection = true;
+    saveLayerSettings();
+});
+map.on('overlayremove', function (event) {
+    if (event.layer === slope) layerSettings.slope = false;
+    if (event.layer === snowStations) layerSettings.stations = false;
+    if (event.layer === winterProtection) layerSettings.protection = false;
+    saveLayerSettings();
+});
+saveLayerSettings();
 
 // ============================================
 // MASSSTAB
