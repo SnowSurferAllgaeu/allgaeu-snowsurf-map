@@ -196,24 +196,16 @@ html, body, #map {
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
-const STORAGE_KEY = 'allgaeu-map-layer-settings-v1';
+const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v1';
 function readLayerSettings() {
-    const defaults = { basemap: 'topo', slope: true, stations: true, protection: true, opacity: 100 };
-    try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-        return {
-            basemap: saved.basemap === 'satellite' ? 'satellite' : 'topo',
-            slope: typeof saved.slope === 'boolean' ? saved.slope : defaults.slope,
-            stations: typeof saved.stations === 'boolean' ? saved.stations : defaults.stations,
-            protection: typeof saved.protection === 'boolean' ? saved.protection : defaults.protection,
-            opacity: Number.isFinite(Number(saved.opacity)) ? Math.max(0, Math.min(100, Number(saved.opacity))) : defaults.opacity
-        };
-    } catch (e) { return defaults; }
+    const defaults = { basemap:'topo', slope:true, stations:true, protection:true, opacity:100 };
+    try { return { ...defaults, ...JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}') }; }
+    catch (_) { return defaults; }
 }
 const layerSettings = readLayerSettings();
 function saveLayerSettings() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(layerSettings)); }
-    catch (e) { console.warn('Layer-Einstellungen konnten nicht gespeichert werden:', e); }
+    try { localStorage.setItem(LAYER_SETTINGS_KEY, JSON.stringify(layerSettings)); }
+    catch (error) { console.warn('Layer-Einstellungen konnten nicht gespeichert werden:', error); }
 }
 
 const map = L.map('map');
@@ -324,11 +316,13 @@ opacityControl.onAdd = function () {
 
     const slider = div.querySelector('#opacitySlider');
     const value = div.querySelector('#opacityValue');
+    slider.value = layerSettings.opacity;
+    value.textContent = layerSettings.opacity + ' %';
 
     slider.addEventListener('input', function () {
-        slope.setOpacity(Number(this.value) / 100);
-        value.textContent = this.value + ' %';
         layerSettings.opacity = Number(this.value);
+        slope.setOpacity(layerSettings.opacity / 100);
+        value.textContent = this.value + ' %';
         saveLayerSettings();
     });
 
@@ -336,8 +330,6 @@ opacityControl.onAdd = function () {
 };
 
 opacityControl.addTo(map);
-document.getElementById('opacitySlider').value = layerSettings.opacity;
-document.getElementById('opacityValue').textContent = layerSettings.opacity + ' %';
 
 
 // ============================================
@@ -346,6 +338,14 @@ document.getElementById('opacityValue').textContent = layerSettings.opacity + ' 
 
 const snowStations = L.layerGroup();
 const STATION_DATA_URL = 'https://raw.githubusercontent.com/SnowSurferAllgaeu/allgaeu-snowsurf-map/station-data/schneestationen.json';
+// Direkte Einzelseiten des Lawinenwarndienstes Bayern
+const LWD_STATION_URLS = {
+    'Hörmoos 2': 'https://lawinenwarndienst.bayern.de/schnee-wetter-bayern/automatische-wetter-schnee-messstation/?weatherid=7',
+    'Nebelhorn': 'https://lawinenwarndienst.bayern.de/schnee-wetter-bayern/automatische-wetter-schnee-messstation/?weatherid=8',
+    'Fellhorn': 'https://lawinenwarndienst.bayern.de/schnee-wetter-bayern/automatische-wetter-schnee-messstation/?weatherid=4',
+    'Schwarzenberg': 'https://lawinenwarndienst.bayern.de/schnee-wetter-bayern/automatische-wetter-schnee-messstation/?weatherid=19'
+};
+
 const STATION_REFRESH_INTERVAL = 30 * 60 * 1000;
 
 function escapeHtml(value) {
@@ -711,8 +711,9 @@ async function loadSnowStations() {
             );
 
             marker.on('click', function () {
-                if (station.source_url && /^https:\/\//i.test(station.source_url)) {
-                    window.open(station.source_url, '_blank', 'noopener');
+                const stationUrl = LWD_STATION_URLS[station.name] || station.source_url;
+                if (stationUrl && /^https:\/\//i.test(stationUrl)) {
+                    window.open(stationUrl, '_blank', 'noopener');
                 }
             });
 
@@ -758,24 +759,23 @@ L.control.layers(
     { collapsed: true }
 ).addTo(map);
 
-// Gemeinsame Layer-Einstellungen mit der 3D-Karte synchronisieren.
-map.on('baselayerchange', function (event) {
-    layerSettings.basemap = event.layer === satellite ? 'satellite' : 'topo';
+map.on('baselayerchange', function(event) {
+    layerSettings.basemap = event.name === 'Satellit (Esri)' ? 'satellite' : 'topo';
     saveLayerSettings();
 });
-map.on('overlayadd', function (event) {
+map.on('overlayadd', function(event) {
     if (event.layer === slope) layerSettings.slope = true;
     if (event.layer === snowStations) layerSettings.stations = true;
     if (event.layer === winterProtection) layerSettings.protection = true;
     saveLayerSettings();
 });
-map.on('overlayremove', function (event) {
+map.on('overlayremove', function(event) {
     if (event.layer === slope) layerSettings.slope = false;
     if (event.layer === snowStations) layerSettings.stations = false;
     if (event.layer === winterProtection) layerSettings.protection = false;
     saveLayerSettings();
 });
-saveLayerSettings();
+
 
 // ============================================
 // MASSSTAB

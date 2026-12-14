@@ -249,24 +249,16 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
 <script type="module">
 import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.mjs';
 
-const STORAGE_KEY = 'allgaeu-map-layer-settings-v1';
+const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v1';
 function readLayerSettings() {
-    const defaults = { basemap: 'topo', slope: true, stations: true, protection: true, opacity: 100 };
-    try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-        return {
-            basemap: saved.basemap === 'satellite' ? 'satellite' : 'topo',
-            slope: typeof saved.slope === 'boolean' ? saved.slope : defaults.slope,
-            stations: typeof saved.stations === 'boolean' ? saved.stations : defaults.stations,
-            protection: typeof saved.protection === 'boolean' ? saved.protection : defaults.protection,
-            opacity: Number.isFinite(Number(saved.opacity)) ? Math.max(0, Math.min(100, Number(saved.opacity))) : defaults.opacity
-        };
-    } catch (e) { return defaults; }
+    const defaults = { basemap:'topo', slope:true, stations:true, protection:true, opacity:100 };
+    try { return { ...defaults, ...JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}') }; }
+    catch (_) { return defaults; }
 }
 const layerSettings = readLayerSettings();
 function saveLayerSettings() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(layerSettings)); }
-    catch (e) { console.warn('Layer-Einstellungen konnten nicht gespeichert werden:', e); }
+    try { localStorage.setItem(LAYER_SETTINGS_KEY, JSON.stringify(layerSettings)); }
+    catch (error) { console.warn('Layer-Einstellungen konnten nicht gespeichert werden:', error); }
 }
 
 const mapPanel = document.getElementById('mapPanel');
@@ -278,6 +270,15 @@ mapPanelToggle.addEventListener('click', function() {
     mapPanelToggle.textContent = expanded ? '−' : '＋';
     mapPanelToggle.title = expanded ? 'Kartenebenen einklappen' : 'Kartenebenen ausklappen';
 });
+
+document.querySelectorAll('input[name="basemap"]').forEach(input => {
+    input.checked = input.value === layerSettings.basemap;
+});
+document.getElementById('slopeToggle').checked = layerSettings.slope;
+document.getElementById('stationsToggle').checked = layerSettings.stations;
+document.getElementById('protectionToggle').checked = layerSettings.protection;
+document.getElementById('opacitySlider').value = layerSettings.opacity;
+document.getElementById('opacityValue').textContent = layerSettings.opacity + ' %';
 
 const REGION_BOUNDS = [[9.852793, 47.270127], [10.714689, 47.767112]];
 const REGION_CENTER = [
@@ -367,6 +368,14 @@ map.addControl(new maplibregl.ScaleControl({maxWidth:150, unit:'metric'}), 'bott
 let stationMarkers = [];
 let stationsVisible = layerSettings.stations;
 const STATION_DATA_URL = 'https://raw.githubusercontent.com/SnowSurferAllgaeu/allgaeu-snowsurf-map/station-data/schneestationen.json';
+// Direkte Einzelseiten des Lawinenwarndienstes Bayern
+const LWD_STATION_URLS = {
+    'Hörmoos 2': 'https://lawinenwarndienst.bayern.de/schnee-wetter-bayern/automatische-wetter-schnee-messstation/?weatherid=7',
+    'Nebelhorn': 'https://lawinenwarndienst.bayern.de/schnee-wetter-bayern/automatische-wetter-schnee-messstation/?weatherid=8',
+    'Fellhorn': 'https://lawinenwarndienst.bayern.de/schnee-wetter-bayern/automatische-wetter-schnee-messstation/?weatherid=4',
+    'Schwarzenberg': 'https://lawinenwarndienst.bayern.de/schnee-wetter-bayern/automatische-wetter-schnee-messstation/?weatherid=19'
+};
+
 const STATION_REFRESH_INTERVAL = 30 * 60 * 1000;
 
 function setBaseMap(value) {
@@ -376,7 +385,6 @@ function setBaseMap(value) {
 }
 
 document.querySelectorAll('input[name="basemap"]').forEach(input => {
-    input.checked = input.value === layerSettings.basemap;
     input.addEventListener('change', () => {
         setBaseMap(input.value);
         layerSettings.basemap = input.value;
@@ -385,11 +393,6 @@ document.querySelectorAll('input[name="basemap"]').forEach(input => {
 });
 const slopeToggle = document.getElementById('slopeToggle');
 const slopeLegend = document.getElementById('slopeLegend');
-slopeToggle.checked = layerSettings.slope;
-document.getElementById('stationsToggle').checked = layerSettings.stations;
-document.getElementById('protectionToggle').checked = layerSettings.protection;
-document.getElementById('opacitySlider').value = layerSettings.opacity;
-document.getElementById('opacityValue').textContent = layerSettings.opacity + ' %';
 
 function updateSlopeVisibility(visible) {
     if (map.getLayer('slope')) {
@@ -399,8 +402,8 @@ function updateSlopeVisibility(visible) {
 }
 
 slopeToggle.addEventListener('change', function() {
-    updateSlopeVisibility(this.checked);
     layerSettings.slope = this.checked;
+    updateSlopeVisibility(this.checked);
     saveLayerSettings();
 });
 
@@ -414,18 +417,18 @@ document.getElementById('opacitySlider').addEventListener('input', function() {
     saveLayerSettings();
 });
 document.getElementById('protectionToggle').addEventListener('change', function() {
+    layerSettings.protection = this.checked;
+    saveLayerSettings();
     const visibility = this.checked ? 'visible' : 'none';
     ['winter-protection-fill', 'winter-protection-line'].forEach(id => {
         if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visibility);
     });
-    layerSettings.protection = this.checked;
-    saveLayerSettings();
 });
 
 document.getElementById('stationsToggle').addEventListener('change', function() {
-    stationsVisible = this.checked;
     layerSettings.stations = this.checked;
     saveLayerSettings();
+    stationsVisible = this.checked;
     stationMarkers.forEach(marker => {
         const element = marker.getElement();
         element.style.display = stationsVisible ? '' : 'none';
@@ -787,8 +790,9 @@ async function loadSnowStations() {
                 .addTo(map);
 
             element.addEventListener('click', function () {
-                if (station.source_url && /^https:\/\//i.test(station.source_url)) {
-                    window.open(station.source_url, '_blank', 'noopener');
+                const stationUrl = LWD_STATION_URLS[station.name] || station.source_url;
+                if (stationUrl && /^https:\/\//i.test(stationUrl)) {
+                    window.open(stationUrl, '_blank', 'noopener');
                 }
             });
             stationMarkers.push(marker);
@@ -801,7 +805,6 @@ async function loadSnowStations() {
 }
 
 map.on('load', function() {
-    // Gespeicherte Einstellungen beim Öffnen der 3D-Karte anwenden.
     setBaseMap(layerSettings.basemap);
     updateSlopeVisibility(layerSettings.slope);
     if (map.getLayer('slope')) map.setPaintProperty('slope', 'raster-opacity', layerSettings.opacity / 100);
@@ -809,10 +812,6 @@ map.on('load', function() {
     ['winter-protection-fill', 'winter-protection-line'].forEach(id => {
         if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', protectionVisibility);
     });
-    stationsVisible = layerSettings.stations;
-    document.getElementById('stationsToggle').checked = stationsVisible;
-    saveLayerSettings();
-
     const fit = map.cameraForBounds(REGION_BOUNDS, {padding:40, pitch:0, bearing:0});
     if (fit && Number.isFinite(fit.zoom)) map.setMinZoom(fit.zoom - 2.0);
     loadSnowStations();
