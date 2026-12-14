@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Allgäu – Hangneigungskarte</title>
+<title>Allgäu – SnowSurfMap</title>
 
 <link rel="stylesheet"
  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -187,6 +187,8 @@ html, body, #map {
 }
 .view-switch a:hover { text-decoration: underline; }
 
+ .tour-route-icon { font-size:18px; text-shadow:0 0 3px white,0 0 5px white; background:transparent; border:0; }
+.leaflet-interactive { transition: opacity .35s ease, fill-opacity .35s ease; }
 </style>
 </head>
 
@@ -196,9 +198,9 @@ html, body, #map {
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
-const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v1';
+const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v2';
 function readLayerSettings() {
-    const defaults = { basemap:'topo', slope:true, stations:true, protection:true, opacity:100 };
+    const defaults = { basemap:'satellite', slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:true, parking:false, skitours:false, snowshoe:false, pistes:false, lifts:false };
     try { return { ...defaults, ...JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}') }; }
     catch (_) { return defaults; }
 }
@@ -209,6 +211,7 @@ function saveLayerSettings() {
 }
 
 const map = L.map('map');
+map.attributionControl.addAttribution('© OpenStreetMap-Mitwirkende (ODbL)');
 
 // Wechsel zur 3D-Karte
 const viewSwitch = L.control({ position: 'topleft' });
@@ -254,7 +257,7 @@ const slope = L.tileLayer(
         maxNativeZoom: 17,
         maxZoom: 19,
         opacity: 1,
-        attribution: 'Hangneigung: eigene Berechnung aus Mapterhorn-Höhendaten'
+        attribution: 'Hangneigung: Mapterhorn-Höhendaten'
     }
 );
 
@@ -742,20 +745,108 @@ setInterval(loadSnowStations, STATION_REFRESH_INTERVAL);
 // Die Layer-Auswahl erkennt dadurch den aktivierten Zustand ebenfalls korrekt.
 if (layerSettings.stations) snowStations.addTo(map);
 
+
+// ============================================
+// OPENSTREETMAP-OVERLAYS
+// ============================================
+const osmOverlayDefs = [
+  ['forest','Waldflächen','wald.geojson'],
+  ['water','Gewässer','gewaesser.geojson'],
+  ['hiking','Wanderwege','wanderwege.geojson'],
+  ['roads','Straßen & Wege','strassen_wege.geojson'],
+  ['peaks','Gipfel & Höhenpunkte','gipfel_hoehenpunkte.geojson'],
+  ['parking','Parkplätze','parkplaetze.geojson'],
+  ['skitours','Skitouren','skitouren.geojson'],
+  ['snowshoe','Schneeschuhtouren','schneeschuhwege.geojson'],
+  ['pistes','Skipisten','skipisten.geojson'],
+  ['lifts','Lifte','lifte.geojson']
+];
+const osmLayers = {};
+const zoomFade = (z, min, max) => Math.max(0, Math.min(1, (z-min)/(max-min)));
+function makeOsmStyle(key, feature) {
+  const p = feature.properties || {};
+  if (key === 'forest') return {color:'#286b35',weight:0.6,opacity:0.65,fillColor:'#39834a',fillOpacity:0.22};
+  if (key === 'water') return {color:'#238bd1',weight:1.5,opacity:0.8,fillColor:'#55b8e8',fillOpacity:0.28};
+  if (key === 'hiking') return {color:'#f4f1e8',weight:1.5,opacity:0.85,dashArray:'3 3'};
+  if (key === 'roads') return {color:'#f5a623',weight:1.5,opacity:0.75};
+  if (key === 'peaks') return {color:'#7d1f1f',weight:1,fillColor:'#fff',fillOpacity:0.95,radius:5};
+  if (key === 'parking') return {color:'#333',weight:1,fillColor:'#fff',fillOpacity:0.9,radius:4};
+  if (key === 'skitours') return {color:'#087bd3',weight:3,opacity:0.95,dashArray:'9 7'};
+  if (key === 'snowshoe') return {color:'#00a6d6',weight:3,opacity:0.95,dashArray:'2 7'};
+  if (key === 'pistes') {
+    const c = {novice:'#159447',easy:'#159447',intermediate:'#2478d4',advanced:'#d83232',expert:'#222',freeride:'#a64ac9'};
+    return {color:c[p['piste:difficulty']] || '#777',weight:3,opacity:0.9};
+  }
+  if (key === 'lifts') return {color:'#333',weight:2,opacity:0.85,dashArray:'5 3'};
+  return {};
+}
+const osmZoomRanges = {
+  forest:[10,12], water:[9,11], hiking:[11,13], roads:[10,13],
+  peaks:[8,10], parking:[10,12], skitours:[9,11], snowshoe:[9,11],
+  pistes:[10,12], lifts:[10,12]
+};
+function updateOsmZoom() {
+  const z = map.getZoom();
+  for (const [key, layer] of Object.entries(osmLayers)) {
+    const [a,b] = osmZoomRanges[key];
+    const opacity = zoomFade(z,a,b);
+    layer.eachLayer(l => {
+      if (l.setStyle) {
+        const base = makeOsmStyle(key,l.feature);
+        l.setStyle({opacity:(base.opacity ?? 1)*opacity, fillOpacity:(base.fillOpacity ?? 0)*opacity});
+      }
+      if (l.setRadius) l.setStyle({opacity:opacity,fillOpacity:0.95*opacity});
+    });
+  }
+}
+osmOverlayDefs.forEach(([key,label,file]) => {
+  const layer = L.geoJSON(null, {
+    style: f => makeOsmStyle(key,f),
+    pointToLayer: (f,latlng) => {
+      if (key === 'peaks') {
+        const m = L.circleMarker(latlng,makeOsmStyle(key,f));
+        const p=f.properties||{};
+        const text=[p.name,p.ele ? p.ele+' m' : null].filter(Boolean).join(' · ');
+        if(text) m.bindTooltip(text);
+        return m;
+      }
+      if (key === 'parking') return L.circleMarker(latlng,makeOsmStyle(key,f));
+      return L.circleMarker(latlng,{radius:3,color:'#238bd1',fillOpacity:0.8});
+    }
+  });
+  osmLayers[key]=layer;
+  fetch(file).then(r=>{if(!r.ok) throw new Error(file+' HTTP '+r.status); return r.json();})
+    .then(data=>{layer.addData(data);updateOsmZoom();})
+    .catch(e=>console.error('OSM-Layer konnte nicht geladen werden:',e));
+  if (layerSettings[key]) layer.addTo(map);
+});
+map.on('zoomend',updateOsmZoom);
+
+// Symbole in regelmäßigen Abständen entlang der Touren
+const tourIconLayers = {
+  skitours:L.geoJSON(null,{filter:f=>f.properties.kind==='ski',pointToLayer:(f,ll)=>L.marker(ll,{icon:L.divIcon({className:'tour-route-icon',html:'⛷',iconSize:[22,22],iconAnchor:[11,11]})})}),
+  snowshoe:L.geoJSON(null,{filter:f=>f.properties.kind==='snowshoe',pointToLayer:(f,ll)=>L.marker(ll,{icon:L.divIcon({className:'tour-route-icon',html:'🥾',iconSize:[22,22],iconAnchor:[11,11]})})})
+};
+fetch('tour_icons.geojson').then(r=>r.json()).then(d=>{
+  tourIconLayers.skitours.addData(d); tourIconLayers.snowshoe.addData(d);
+  if(layerSettings.skitours) tourIconLayers.skitours.addTo(map);
+  if(layerSettings.snowshoe) tourIconLayers.snowshoe.addTo(map);
+}).catch(console.error);
+
 // ============================================
 // EBENENAUSWAHL
 // ============================================
 
+const overlayControlObjects = {
+    'Hangneigung (1 m)': slope,
+    'Schneehöhen-Messstationen': snowStations,
+    'Winterliche Wildschutz- und Schongebiete': winterProtection
+};
+osmOverlayDefs.forEach(([key,label]) => { overlayControlObjects[label] = osmLayers[key]; });
+overlayControlObjects['Tour-Symbole'] = tourIconLayer;
 L.control.layers(
-    {
-        'OpenTopoMap': openTopo,
-        'Satellit (Esri)': satellite
-    },
-    {
-        'Hangneigung (1 m)': slope,
-        'Schneehöhen-Messstationen': snowStations,
-        'Winterliche Wildschutz- und Schongebiete': winterProtection
-    },
+    { 'OpenTopoMap': openTopo, 'Satellit (Esri)': satellite },
+    overlayControlObjects,
     { collapsed: true }
 ).addTo(map);
 
@@ -767,15 +858,18 @@ map.on('overlayadd', function(event) {
     if (event.layer === slope) layerSettings.slope = true;
     if (event.layer === snowStations) layerSettings.stations = true;
     if (event.layer === winterProtection) layerSettings.protection = true;
-    saveLayerSettings();
+    osmOverlayDefs.forEach(([key]) => { if(event.layer===osmLayers[key]) layerSettings[key]=true; });
+        saveLayerSettings();
 });
 map.on('overlayremove', function(event) {
     if (event.layer === slope) layerSettings.slope = false;
     if (event.layer === snowStations) layerSettings.stations = false;
     if (event.layer === winterProtection) layerSettings.protection = false;
+    osmOverlayDefs.forEach(([key]) => { if(event.layer===osmLayers[key]) layerSettings[key]=false; });
+    if(event.layer===osmLayers.skitours) map.removeLayer(tourIconLayers.skitours);
+    if(event.layer===osmLayers.snowshoe) map.removeLayer(tourIconLayers.snowshoe);
     saveLayerSettings();
 });
-
 
 // ============================================
 // MASSSTAB
