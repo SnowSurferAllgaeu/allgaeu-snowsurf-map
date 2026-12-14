@@ -260,9 +260,9 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
 <script type="module">
 import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.mjs';
 
-const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v2';
+const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v3';
 function readLayerSettings() {
-    const defaults = { basemap:'satellite', slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:true, parking:false, skitours:false, snowshoe:false, pistes:false, lifts:false };
+    const defaults = { basemap:'satellite', slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, snowshoe:false, pistes:false, lifts:false };
     let stored = {};
     try { stored = JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}'); } catch (_) {}
     try {
@@ -484,9 +484,10 @@ const OSM_ZOOM = {
  skitours:[12,14],snowshoe:[12,14],
  pistes:[12,14],lifts:[12,14]
 };
-function zoomOpacity(key) {
+function zoomOpacity(key, maxOpacity=1) {
  const r=OSM_ZOOM[key];
- return ['interpolate',['linear'],['zoom'],r[0],0,r[1],1];
+ // MapLibre requires zoom expressions to be top-level in paint properties.
+ return ['interpolate',['linear'],['zoom'],r[0],0,r[1],maxOpacity];
 }
 function setOsmVisibility(key, visible) {
  const ids = ['osm-'+key+'-fill','osm-'+key+'-line','osm-'+key+'-point','osm-'+key+'-label'];
@@ -505,25 +506,21 @@ function addOsmLayers() {
      if(item.key==='forest') {
        map.addLayer({
          id:'osm-forest-fill',type:'fill',source:sourceId,
-         paint:{'fill-color':'#39834a','fill-opacity':['*',0.24,opacity]},
+         paint:{'fill-color':'#39834a','fill-opacity':zoomOpacity('forest',0.24)},
          layout:{visibility:vis}
        });
        const forestLineOpacity=zoomOpacity('forestLine');
        map.addLayer({
          id:'osm-forest-line',type:'line',source:sourceId,
-         paint:{'line-color':'#286b35','line-width':0.6,'line-opacity':['*',0.6,forestLineOpacity]},
+         paint:{'line-color':'#286b35','line-width':0.6,'line-opacity':forestLineOpacity},
          layout:{visibility:vis}
        });
      } else if(item.key==='water') {
-       map.addLayer({
-         id:'osm-water-fill',type:'fill',source:sourceId,
-         paint:{'fill-color':'#55b8e8','fill-opacity':['*',0.28,opacity]},
-         layout:{visibility:vis}
-       });
        const waterLineOpacity=zoomOpacity('waterLine');
        map.addLayer({
          id:'osm-water-line',type:'line',source:sourceId,
-         paint:{'line-color':'#238bd1','line-width':1.4,'line-opacity':['*',0.8,waterLineOpacity]},
+         filter:['in',['geometry-type'],'LineString','MultiLineString'],
+         paint:{'line-color':'#238bd1','line-width':1.4,'line-opacity':zoomOpacity('waterLine',0.8)},
          layout:{visibility:vis}
        });
      } else if(item.key==='peaks') {
@@ -557,7 +554,7 @@ function addOsmLayers() {
        if(item.key==='snowshoe'){color='#69bfff';dash=[1,3];width=3;}
        if(item.key==='pistes'){color=['match',['get','piste:difficulty'],'novice','#159447','easy','#159447','intermediate','#2478d4','advanced','#d83232','expert','#222222','freeride','#a64ac9','#777'];width=3;}
        if(item.key==='lifts'){color='#111111';dash=null;width=2.2;}
-       const paint={'line-color':color,'line-width':width,'line-opacity':['*',0.9,opacity]};
+       const paint={'line-color':color,'line-width':width,'line-opacity':zoomOpacity(item.key,0.9)};
        if(dash) paint['line-dasharray']=dash;
        map.addLayer({
          id:'osm-'+item.key+'-line',type:'line',source:sourceId,
