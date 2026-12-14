@@ -555,7 +555,7 @@ function addOsmLayers() {
        if(item.key==='hiking'){color='#f4f1e8';dash=[2,2];}
        if(item.key==='skitours'){color='#087bd3';dash=[4,3];width=3;}
        if(item.key==='snowshoe'){color='#69bfff';dash=[1,3];width=3;}
-       if(item.key==='pistes'){color=['match',['get','piste:difficulty'],'novice','#159447','easy','#159447','intermediate','#2478d4','advanced','#d83232','expert','#222222','freeride','#a64ac9','#777'];width=3;}
+       if(item.key==='pistes'){color=['case',['==',['get','piste:type'],'sled'],'#a020f0',['match',['get','piste:difficulty'],'novice','#159447','easy','#159447','intermediate','#2478d4','advanced','#d83232','expert','#222222','freeride','#a64ac9','#777']];width=3;}
        if(item.key==='lifts'){color='#111111';dash=null;width=2.2;}
        const paint={'line-color':color,'line-width':width,'line-opacity':zoomOpacity(item.key,0.9)};
        if(dash) paint['line-dasharray']=dash;

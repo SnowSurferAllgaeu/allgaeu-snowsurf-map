@@ -800,6 +800,8 @@ function makeOsmStyle(key, feature) {
   if (key === 'skitours') return {color:'#087bd3',weight:3,opacity:0.95,dashArray:'9 7'};
   if (key === 'snowshoe') return {color:'#69bfff',weight:3,opacity:0.98,dashArray:'1 6'};
   if (key === 'pistes') {
+    // Rodelbahnen (piste:type=sled) werden unabhängig vom Schwierigkeitsgrad lila dargestellt.
+    if (p['piste:type'] === 'sled') return {color:'#a020f0',weight:3,opacity:0.95};
     const c = {novice:'#159447',easy:'#159447',intermediate:'#2478d4',advanced:'#d83232',expert:'#222',freeride:'#a64ac9'};
     return {color:c[p['piste:difficulty']] || '#777',weight:3,opacity:0.9};
   }
