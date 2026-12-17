@@ -202,6 +202,9 @@ html, body, #map {
 }
 .leaflet-tooltip.summit-label:before { display:none; }
 
+
+.contour-label-wrap { background:transparent; border:0; }
+.contour-label { display:inline-block; white-space:nowrap; color:#f8f6ed; font: bold 10px/1 Arial,sans-serif; text-shadow:-1px -1px 2px #333,1px -1px 2px #333,-1px 1px 2px #333,1px 1px 2px #333; opacity:1; pointer-events:none; }
 </style>
 </head>
 
@@ -317,6 +320,28 @@ function contourOpacity() {
     return 0.58 * ((z - 12) / 2);
 }
 
+function contourLabelOpacity() {
+    if (layerSettings.basemap !== 'satellite') return 0;
+    const z = map.getZoom();
+    if (z <= 13) return 0;
+    if (z >= 15) return 0.95;
+    return 0.95 * (z - 13) / 2;
+}
+
+const contourLabels = L.geoJSON(null, {
+    pointToLayer: function (feature, latlng) {
+        const icon = L.divIcon({className:'contour-label-wrap', html:'<span class=\"contour-label\">' + feature.properties.label + '</span>', iconSize:null});
+        return L.marker(latlng, {icon:icon, interactive:false, keyboard:false});
+    }
+});
+function updateContourLabels() {
+    const opacity = contourLabelOpacity();
+    contourLabels.eachLayer(function(marker) {
+        const el = marker.getElement();
+        if (el) el.style.opacity = opacity;
+    });
+}
+
 const contours100m = L.geoJSON(null, {
     attribution: 'Höhenlinien: Mapterhorn',
     style: function () {
@@ -343,8 +368,18 @@ fetch('hoehenlinien_100m.geojson')
     })
     .catch(error => console.error('100-m-Höhenlinien konnten nicht geladen werden:', error));
 
+fetch('hoehenlinien_beschriftung.geojson')
+    .then(response => { if (!response.ok) throw new Error('HTTP ' + response.status); return response.json(); })
+    .then(data => {
+        contourLabels.addData(data);
+        if (layerSettings.contours && layerSettings.basemap === 'satellite') contourLabels.addTo(map);
+        updateContourLabels();
+    })
+    .catch(error => console.error('Höhenlinien-Beschriftungen konnten nicht geladen werden:', error));
+
 map.on('zoomend', function () {
     contours100m.setStyle({ opacity: contourOpacity() });
+    updateContourLabels();
 });
 
 // ============================================
@@ -972,10 +1007,13 @@ L.control.layers(
 map.on('baselayerchange', function(event) {
     layerSettings.basemap = event.name === 'Satellit (Esri)' ? 'satellite' : 'topo';
     contours100m.setStyle({ opacity: contourOpacity() });
+    if (layerSettings.basemap === 'satellite' && layerSettings.contours) { if (!map.hasLayer(contourLabels)) contourLabels.addTo(map); }
+    else if (map.hasLayer(contourLabels)) map.removeLayer(contourLabels);
+    updateContourLabels();
     saveLayerSettings();
 });
 map.on('overlayadd', function(event) {
-    if (event.layer === contours100m) layerSettings.contours = true;
+    if (event.layer === contours100m) { layerSettings.contours = true; if (layerSettings.basemap === 'satellite' && !map.hasLayer(contourLabels)) contourLabels.addTo(map); updateContourLabels(); }
     if (event.layer === slope) layerSettings.slope = true;
     if (event.layer === snowStations) layerSettings.stations = true;
     if (event.layer === winterProtection) layerSettings.protection = true;
@@ -984,7 +1022,7 @@ map.on('overlayadd', function(event) {
     saveLayerSettings();
 });
 map.on('overlayremove', function(event) {
-    if (event.layer === contours100m) layerSettings.contours = false;
+    if (event.layer === contours100m) { layerSettings.contours = false; if (map.hasLayer(contourLabels)) map.removeLayer(contourLabels); }
     if (event.layer === slope) layerSettings.slope = false;
     if (event.layer === snowStations) layerSettings.stations = false;
     if (event.layer === winterProtection) layerSettings.protection = false;
