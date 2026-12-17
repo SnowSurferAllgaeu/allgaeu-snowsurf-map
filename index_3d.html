@@ -189,11 +189,30 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
 }
 .slope-legend {
     position:absolute; right:10px; bottom:62px; z-index:4;
-    background:rgba(255,255,255,.96); padding:9px 12px;
+    background:rgba(255,255,255,.96); padding:0;
     border-radius:5px; box-shadow:0 1px 5px #777;
     font:12px/1.6 Arial,sans-serif; color:#222;
-    pointer-events:none;
+    pointer-events:auto;
 }
+.legend-toggle-3d {
+    border:0; background:transparent; padding:7px 10px;
+    border-radius:5px; font:bold 13px Arial,sans-serif; cursor:pointer;
+}
+.slope-legend-content-3d { display:none; padding:0 10px 8px; }
+.slope-legend.open .slope-legend-content-3d { display:block; }
+.info-i-3d {
+    position:absolute; left:10px; bottom:55px; z-index:6;
+    background:rgba(255,255,255,.96); border-radius:5px;
+    box-shadow:0 1px 5px #777; font:12px/1.45 Arial,sans-serif;
+    color:#222; max-width:calc(100vw - 30px);
+}
+.info-i-3d button {
+    border:0; background:transparent; padding:7px 10px;
+    border-radius:5px; font:bold 13px Arial,sans-serif; cursor:pointer;
+}
+.info-i-content-3d { display:none; padding:0 10px 9px; max-width:320px; }
+.info-i-3d.open .info-i-content-3d { display:block; }
+.info-i-content-3d p { margin:4px 0; }
 .slope-legend-title { font-weight:bold; margin-bottom:3px; }
 .slope-legend-row { white-space:nowrap; }
 .slope-legend-color {
@@ -244,18 +263,7 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
 
 <div class="view-switch-3d"><a id="backTo2D" href="index.html">← Zurück zu 2D</a></div>
 <div class="map-status">3D-Ansicht · Erweitertes Allgäu</div>
-<div class="slope-legend" id="slopeLegend">
-    <div class="slope-legend-title">Hangneigung</div>
-    <div class="slope-legend-row"><span class="slope-legend-color" style="background:transparent"></span>&lt; 10° – transparent</div>
-    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,245,220)"></span>10–15°</div>
-    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(190,225,155)"></span>15–20°</div>
-    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(55,125,55)"></span>20–25°</div>
-    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(245,210,65)"></span>25–30°</div>
-    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,45,40)"></span>30–35°</div>
-    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(185,25,25)"></span>35–40°</div>
-    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(115,10,15)"></span>40–45°</div>
-    <div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(45,0,5)"></span>≥ 45°</div>
-</div>
+<div class="slope-legend" id="slopeLegend"><button type="button" class="legend-toggle-3d" id="legendToggle3d" aria-expanded="false">Hangneigung ▸</button><div class="slope-legend-content-3d"><div class="slope-legend-row"><span class="slope-legend-color" style="background:transparent"></span>&lt; 10° – transparent</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,245,220)"></span>10–15°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(190,225,155)"></span>15–20°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(55,125,55)"></span>20–25°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(245,210,65)"></span>25–30°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,45,40)"></span>30–35°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(185,25,25)"></span>35–40°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(115,10,15)"></span>40–45°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(45,0,5)"></span>≥ 45°</div></div></div>
 
 <script type="module">
 import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.mjs';
@@ -315,6 +323,16 @@ const REGION_CENTER = [
     (47.270127 + 47.767112) / 2
 ];
 
+
+document.getElementById('legendToggle3d').addEventListener('click',function(){
+ const box=document.getElementById('slopeLegend'); box.classList.toggle('open');
+ const open=box.classList.contains('open'); this.setAttribute('aria-expanded',open);
+ this.textContent=open?'Hangneigung ▾':'Hangneigung ▸';
+});
+document.getElementById('infoToggle3d').addEventListener('click',function(){
+ const box=document.getElementById('infoI3d'); box.classList.toggle('open');
+ this.setAttribute('aria-expanded',box.classList.contains('open'));
+});
 const map = new maplibregl.Map({
     container: 'map',
     center: REGION_CENTER,
@@ -394,22 +412,7 @@ map.addControl(new maplibregl.NavigationControl({
 }), 'top-right');
 map.addControl(new maplibregl.ScaleControl({maxWidth:150, unit:'metric'}), 'bottom-right');
 
-const SKI_ATTRIBUTION = '© ÖAV, DAV, AVS – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0<br>© Österreichischer Alpenverein, Deutscher Alpenverein, Alpenverein Südtirol – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0';
-const skiAttributionControl = new maplibregl.AttributionControl({
-    customAttribution: SKI_ATTRIBUTION,
-    compact: false
-});
-let skiAttributionVisible = false;
-function syncSkiAttribution(visible) {
-    if (visible && !skiAttributionVisible) {
-        map.addControl(skiAttributionControl, 'bottom-right');
-        skiAttributionVisible = true;
-    } else if (!visible && skiAttributionVisible) {
-        map.removeControl(skiAttributionControl);
-        skiAttributionVisible = false;
-    }
-}
-syncSkiAttribution(!!layerSettings.skitours);
+function syncSkiAttribution(visible) { /* Copyright steht im aufklappbaren Info-i. */ }
 
 let stationMarkers = [];
 let stationsVisible = layerSettings.stations;
@@ -433,9 +436,8 @@ function setBaseMap(value) {
 
 function updateContoursVisibility() {
     const visible = layerSettings.basemap === 'satellite' && layerSettings.contours;
-    ['contours-100m','contours-100m-labels'].forEach(id => {
-        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
-    });
+    if (map.getLayer('contours-100m')) map.setLayoutProperty('contours-100m', 'visibility', visible ? 'visible' : 'none');
+    if (map.getLayer('contours-100m-labels')) map.setLayoutProperty('contours-100m-labels', 'visibility', visible ? 'visible' : 'none');
 }
 
 document.querySelectorAll('input[name="basemap"]').forEach(input => {
@@ -999,20 +1001,30 @@ map.on('load', function() {
             'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0, 14, 0.58]
         }
     });
-    map.addSource('contours-labels-source', {
-        type: 'geojson', data: 'hoehenlinien_beschriftung.geojson', maxzoom: 16
+    map.addSource('contours-100m-labels-source', {
+        type: 'geojson',
+        data: 'hoehenlinien_beschriftung.geojson',
+        maxzoom: 15
     });
     map.addLayer({
-        id: 'contours-100m-labels', type: 'symbol', source: 'contours-labels-source',
+        id: 'contours-100m-labels',
+        type: 'symbol',
+        source: 'contours-100m-labels-source',
+        minzoom: 14,
         layout: {
-            visibility: 'none', 'symbol-placement': 'point',
-            'text-field': ['get','label'], 'text-font': ['Open Sans Bold','Arial Unicode MS Bold'],
-            'text-size': 10, 'text-allow-overlap': false, 'text-ignore-placement': false,
-            'symbol-sort-key': ['get','elevation_m']
+            visibility: 'none',
+            'text-field': ['get', 'label'],
+            'text-font': ['Open Sans Semibold', 'Arial Unicode MS Regular'],
+            'text-size': 10,
+            'text-allow-overlap': false,
+            'text-ignore-placement': false,
+            'text-padding': 10
         },
         paint: {
-            'text-color': '#fffdf4', 'text-halo-color': '#303030', 'text-halo-width': 1.4,
-            'text-opacity': ['interpolate',['linear'],['zoom'],13,0,15,0.95]
+            'text-color': '#fffdf4',
+            'text-halo-color': '#303030',
+            'text-halo-width': 1.4,
+            'text-opacity': ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14.5, 0.9]
         }
     });
     setBaseMap(layerSettings.basemap);
@@ -1034,3 +1046,13 @@ map.on('error', event => console.error('MapLibre-Fehler:', event.error));
 </script>
 </body>
 </html>
+
+<div class="info-i-3d" id="infoI3d">
+  <button type="button" id="infoToggle3d" aria-expanded="false">ⓘ Info</button>
+  <div class="info-i-content-3d">
+    <b>Quellen & Lizenzen</b>
+    <p><b>Skitouren:</b><br>© ÖAV, DAV, AVS – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0</p>
+    <p>© Österreichischer Alpenverein, Deutscher Alpenverein, Alpenverein Südtirol – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0</p>
+  </div>
+</div>
+

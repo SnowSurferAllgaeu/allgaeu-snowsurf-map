@@ -190,6 +190,26 @@ html, body, #map {
  .tour-route-icon { font-size:18px; text-shadow:0 0 3px white,0 0 5px white; background:transparent; border:0; }
 .leaflet-interactive { transition: opacity .35s ease, fill-opacity .35s ease; }
 
+
+.contour-label {
+    color:#fffdf4; font:600 10px/1 Arial,sans-serif; white-space:nowrap;
+    text-shadow:-1px -1px 1px #333,1px -1px 1px #333,-1px 1px 1px #333,1px 1px 1px #333,0 0 3px #222;
+    pointer-events:none;
+}
+.map-info-control, .slope-legend-control {
+    background:rgba(255,255,255,.96); border-radius:5px;
+    box-shadow:0 1px 5px #777; font:12px/1.45 Arial,sans-serif; color:#222;
+}
+.map-info-button, .legend-toggle {
+    border:0; background:rgba(255,255,255,.96); padding:7px 10px;
+    border-radius:5px; font:bold 14px Arial,sans-serif; cursor:pointer;
+}
+.map-info-content { display:none; max-width:min(330px, calc(100vw - 45px)); padding:9px 11px; }
+.map-info-control.open .map-info-content { display:block; }
+.map-info-content p { margin:4px 0; }
+.slope-legend-content { display:none; padding:7px 10px 9px; }
+.slope-legend-control.open .slope-legend-content { display:block; }
+.contour-label-icon { background:transparent; border:0; }
 .leaflet-tooltip.summit-label {
     background: transparent;
     border: 0;
@@ -202,9 +222,6 @@ html, body, #map {
 }
 .leaflet-tooltip.summit-label:before { display:none; }
 
-
-.contour-label-wrap { background:transparent; border:0; }
-.contour-label { display:inline-block; white-space:nowrap; color:#f8f6ed; font: bold 10px/1 Arial,sans-serif; text-shadow:-1px -1px 2px #333,1px -1px 2px #333,-1px 1px 2px #333,1px 1px 2px #333; opacity:1; pointer-events:none; }
 </style>
 </head>
 
@@ -242,16 +259,8 @@ function saveLayerSettings() {
 const map = L.map('map');
 map.attributionControl.addAttribution('© OpenStreetMap-Mitwirkende (ODbL)');
 
-const SKI_ATTRIBUTION = '© ÖAV, DAV, AVS – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0<br>© Österreichischer Alpenverein, Deutscher Alpenverein, Alpenverein Südtirol – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0';
-let skiAttributionVisible = false;
 function syncSkiAttribution(visible) {
-    if (visible && !skiAttributionVisible) {
-        map.attributionControl.addAttribution(SKI_ATTRIBUTION);
-        skiAttributionVisible = true;
-    } else if (!visible && skiAttributionVisible) {
-        map.attributionControl.removeAttribution(SKI_ATTRIBUTION);
-        skiAttributionVisible = false;
-    }
+    // Skitouren-Copyright steht gesammelt im aufklappbaren Info-i.
 }
 
 // Wechsel zur 3D-Karte
@@ -320,28 +329,6 @@ function contourOpacity() {
     return 0.58 * ((z - 12) / 2);
 }
 
-function contourLabelOpacity() {
-    if (layerSettings.basemap !== 'satellite') return 0;
-    const z = map.getZoom();
-    if (z <= 13) return 0;
-    if (z >= 15) return 0.95;
-    return 0.95 * (z - 13) / 2;
-}
-
-const contourLabels = L.geoJSON(null, {
-    pointToLayer: function (feature, latlng) {
-        const icon = L.divIcon({className:'contour-label-wrap', html:'<span class=\"contour-label\">' + feature.properties.label + '</span>', iconSize:null});
-        return L.marker(latlng, {icon:icon, interactive:false, keyboard:false});
-    }
-});
-function updateContourLabels() {
-    const opacity = contourLabelOpacity();
-    contourLabels.eachLayer(function(marker) {
-        const el = marker.getElement();
-        if (el) el.style.opacity = opacity;
-    });
-}
-
 const contours100m = L.geoJSON(null, {
     attribution: 'Höhenlinien: Mapterhorn',
     style: function () {
@@ -368,19 +355,35 @@ fetch('hoehenlinien_100m.geojson')
     })
     .catch(error => console.error('100-m-Höhenlinien konnten nicht geladen werden:', error));
 
-fetch('hoehenlinien_beschriftung.geojson')
-    .then(response => { if (!response.ok) throw new Error('HTTP ' + response.status); return response.json(); })
-    .then(data => {
-        contourLabels.addData(data);
-        if (layerSettings.contours && layerSettings.basemap === 'satellite') contourLabels.addTo(map);
-        updateContourLabels();
-    })
-    .catch(error => console.error('Höhenlinien-Beschriftungen konnten nicht geladen werden:', error));
-
 map.on('zoomend', function () {
     contours100m.setStyle({ opacity: contourOpacity() });
-    updateContourLabels();
 });
+
+// Höhenlinien-Beschriftung: wiederholt entlang aller längeren Linienzüge.
+let contourLabels = L.geoJSON(null, {
+    pointToLayer: function (feature, latlng) {
+        return L.marker(latlng, {
+            interactive:false,
+            keyboard:false,
+            icon:L.divIcon({
+                className:'contour-label-icon',
+                html:'<span class="contour-label">'+feature.properties.label+'</span>',
+                iconSize:[42,14], iconAnchor:[21,7]
+            })
+        });
+    }
+});
+function updateContourLabelsVisibility() {
+    const visible = layerSettings.basemap === 'satellite' &&
+        layerSettings.contours && map.hasLayer(contours100m) && map.getZoom() >= 14;
+    if (visible && !map.hasLayer(contourLabels)) contourLabels.addTo(map);
+    if (!visible && map.hasLayer(contourLabels)) map.removeLayer(contourLabels);
+}
+fetch('hoehenlinien_beschriftung.geojson')
+    .then(r => { if (!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(data => { contourLabels.addData(data); updateContourLabelsVisibility(); })
+    .catch(e => console.error('Höhenlinien-Beschriftungen konnten nicht geladen werden:',e));
+map.on('zoomend', updateContourLabelsVisibility);
 
 // ============================================
 // WINTERLICHE WILDSCHUTZ- UND SCHONGEBIETE
@@ -1007,13 +1010,11 @@ L.control.layers(
 map.on('baselayerchange', function(event) {
     layerSettings.basemap = event.name === 'Satellit (Esri)' ? 'satellite' : 'topo';
     contours100m.setStyle({ opacity: contourOpacity() });
-    if (layerSettings.basemap === 'satellite' && layerSettings.contours) { if (!map.hasLayer(contourLabels)) contourLabels.addTo(map); }
-    else if (map.hasLayer(contourLabels)) map.removeLayer(contourLabels);
-    updateContourLabels();
+    updateContourLabelsVisibility();
     saveLayerSettings();
 });
 map.on('overlayadd', function(event) {
-    if (event.layer === contours100m) { layerSettings.contours = true; if (layerSettings.basemap === 'satellite' && !map.hasLayer(contourLabels)) contourLabels.addTo(map); updateContourLabels(); }
+    if (event.layer === contours100m) { layerSettings.contours = true; updateContourLabelsVisibility(); }
     if (event.layer === slope) layerSettings.slope = true;
     if (event.layer === snowStations) layerSettings.stations = true;
     if (event.layer === winterProtection) layerSettings.protection = true;
@@ -1022,7 +1023,7 @@ map.on('overlayadd', function(event) {
     saveLayerSettings();
 });
 map.on('overlayremove', function(event) {
-    if (event.layer === contours100m) { layerSettings.contours = false; if (map.hasLayer(contourLabels)) map.removeLayer(contourLabels); }
+    if (event.layer === contours100m) { layerSettings.contours = false; updateContourLabelsVisibility(); }
     if (event.layer === slope) layerSettings.slope = false;
     if (event.layer === snowStations) layerSettings.stations = false;
     if (event.layer === winterProtection) layerSettings.protection = false;
@@ -1042,16 +1043,14 @@ L.control.scale({
 
 
 // ============================================
-// HANGNEIGUNGS-LEGENDE
+// AUFKLAPPBARE HANGNEIGUNGS-LEGENDE
 // ============================================
-
 const legend = L.control({ position: 'bottomright' });
-
 legend.onAdd = function () {
-    const div = L.DomUtil.create('div', 'legend');
-
+    const div = L.DomUtil.create('div', 'slope-legend-control');
     div.innerHTML = `
-        <div class="legend-title">Hangneigung</div>
+      <button type="button" class="legend-toggle" aria-expanded="false">Hangneigung ▸</button>
+      <div class="slope-legend-content">
         <div><span class="color" style="background:transparent"></span>&lt; 10° – transparent</div>
         <div><span class="color" style="background:rgb(225,245,220)"></span>10–15°</div>
         <div><span class="color" style="background:rgb(190,225,155)"></span>15–20°</div>
@@ -1061,27 +1060,31 @@ legend.onAdd = function () {
         <div><span class="color" style="background:rgb(185,25,25)"></span>35–40°</div>
         <div><span class="color" style="background:rgb(115,10,15)"></span>40–45°</div>
         <div><span class="color" style="background:rgb(45,0,5)"></span>≥ 45°</div>
-    `;
-
+      </div>`;
+    const btn=div.querySelector('button');
+    L.DomEvent.disableClickPropagation(div);
+    btn.addEventListener('click',()=>{div.classList.toggle('open');btn.setAttribute('aria-expanded',div.classList.contains('open'));btn.textContent=div.classList.contains('open')?'Hangneigung ▾':'Hangneigung ▸';});
     return div;
 };
+if (map.hasLayer(slope)) legend.addTo(map);
+map.on('overlayadd', e => { if(e.layer===slope && !map.hasLayer(legend)) legend.addTo(map); });
+map.on('overlayremove', e => { if(e.layer===slope) legend.remove(); });
 
-// Legende nur anzeigen, solange der Hangneigungs-Layer aktiv ist.
-if (map.hasLayer(slope)) {
-    legend.addTo(map);
-}
-
-map.on('overlayadd', function (event) {
-    if (event.layer === slope && !map.hasLayer(legend)) {
-        legend.addTo(map);
-    }
-});
-
-map.on('overlayremove', function (event) {
-    if (event.layer === slope) {
-        legend.remove();
-    }
-});
+// Info-i: kompakte Quellen- und Lizenzangaben
+const infoControl=L.control({position:'bottomleft'});
+infoControl.onAdd=function(){
+ const div=L.DomUtil.create('div','map-info-control');
+ div.innerHTML=`<button type="button" class="map-info-button" aria-expanded="false">ⓘ Info</button>
+ <div class="map-info-content">
+  <b>Quellen & Lizenzen</b>
+  <p><b>Skitouren:</b><br>© ÖAV, DAV, AVS – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0</p>
+  <p>© Österreichischer Alpenverein, Deutscher Alpenverein, Alpenverein Südtirol – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0</p>
+ </div>`;
+ const btn=div.querySelector('button'); L.DomEvent.disableClickPropagation(div);
+ btn.addEventListener('click',()=>{div.classList.toggle('open');btn.setAttribute('aria-expanded',div.classList.contains('open'));});
+ return div;
+};
+infoControl.addTo(map);
 
 </script>
 </body>
