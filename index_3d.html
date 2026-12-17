@@ -232,7 +232,6 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
         <label><input type="checkbox" id="peaksToggle" checked> Gipfel</label>
         <label><input type="checkbox" id="parkingToggle"> Parkplätze</label>
         <label><input type="checkbox" id="skitoursToggle"> Skitouren</label>
-        <label><input type="checkbox" id="snowshoeToggle"> Schneeschuhtouren</label>
         <label><input type="checkbox" id="pistesToggle"> Skipisten</label>
         <label><input type="checkbox" id="liftsToggle"> Lifte</label>
         <div class="opacity-row">
@@ -262,7 +261,7 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-
 
 const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v3';
 function readLayerSettings() {
-    const defaults = { basemap:'satellite', slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, snowshoe:false, pistes:false, lifts:false };
+    const defaults = { basemap:'satellite', slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false };
     let stored = {};
     try { stored = JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}'); } catch (_) {}
     try {
@@ -272,7 +271,9 @@ function readLayerSettings() {
             if (incoming && typeof incoming === 'object') stored = { ...stored, ...incoming };
         }
     } catch (_) {}
-    return { ...defaults, ...stored };
+    const settings = { ...defaults, ...stored };
+    delete settings.snowshoe;
+    return settings;
 }
 const layerSettings = readLayerSettings();
 const backTo2D = document.getElementById('backTo2D');
@@ -391,6 +392,23 @@ map.addControl(new maplibregl.NavigationControl({
 }), 'top-right');
 map.addControl(new maplibregl.ScaleControl({maxWidth:150, unit:'metric'}), 'bottom-right');
 
+const SKI_ATTRIBUTION = '© ÖAV, DAV, AVS – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0<br>© Österreichischer Alpenverein, Deutscher Alpenverein, Alpenverein Südtirol – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0';
+const skiAttributionControl = new maplibregl.AttributionControl({
+    customAttribution: SKI_ATTRIBUTION,
+    compact: false
+});
+let skiAttributionVisible = false;
+function syncSkiAttribution(visible) {
+    if (visible && !skiAttributionVisible) {
+        map.addControl(skiAttributionControl, 'bottom-right');
+        skiAttributionVisible = true;
+    } else if (!visible && skiAttributionVisible) {
+        map.removeControl(skiAttributionControl);
+        skiAttributionVisible = false;
+    }
+}
+syncSkiAttribution(!!layerSettings.skitours);
+
 let stationMarkers = [];
 let stationsVisible = layerSettings.stations;
 const STATION_DATA_URL = 'https://raw.githubusercontent.com/SnowSurferAllgaeu/allgaeu-snowsurf-map/station-data/schneestationen.json';
@@ -471,8 +489,7 @@ const OSM_LAYERS = [
   {key:'roads',file:'strassen_wege.geojson',label:'Straßen & Wege',type:'line'},
   {key:'peaks',file:'gipfel.geojson',label:'Gipfel',type:'point'},
   {key:'parking',file:'parkplaetze.geojson',label:'Parkplätze',type:'point'},
-  {key:'skitours',file:'skitouren.geojson',label:'Skitouren',type:'line'},
-  {key:'snowshoe',file:'schneeschuhwege.geojson',label:'Schneeschuhtouren',type:'line'},
+  {key:'skitours',file:'skitouren_alpenverein.geojson',label:'Skitouren',type:'line'},
   {key:'pistes',file:'skipisten.geojson',label:'Skipisten',type:'line'},
   {key:'lifts',file:'lifte.geojson',label:'Lifte',type:'line'}
 ];
@@ -481,7 +498,7 @@ const OSM_ZOOM = {
  water:[9,11],waterLine:[12,14],
  hiking:[12,14],roads:[14,17],
  peaks:[13,15],parking:[10,12],
- skitours:[12,14],snowshoe:[12,14],
+ skitours:[12,14],
  pistes:[12,14],lifts:[12,14]
 };
 function zoomOpacity(key, maxOpacity=1) {
@@ -554,7 +571,6 @@ function addOsmLayers() {
        let color='#ffffff',dash=null,width=2.6;
        if(item.key==='hiking'){color='#ffffff';dash=[2,2];width=2.6;}
        if(item.key==='skitours'){color='#087bd3';dash=[10,7];width=3.2;}
-       if(item.key==='snowshoe'){color='#69bfff';dash=[2,5];width=3.2;}
        if(item.key==='pistes'){color=['case',['==',['get','piste:type'],'sled'],'#a020f0',['match',['get','piste:difficulty'],'novice','#159447','easy','#159447','intermediate','#2478d4','advanced','#d83232','expert','#222222','freeride','#a64ac9','#777']];width=3;}
        if(item.key==='lifts'){color='#111111';dash=null;width=2.2;}
        const paint={'line-color':color,'line-width':width,'line-opacity':zoomOpacity(item.key,0.9)};
@@ -576,6 +592,7 @@ OSM_LAYERS.forEach(item=>{
  input.addEventListener('change',()=>{
    layerSettings[item.key]=input.checked; saveLayerSettings();
    setOsmVisibility(item.key,input.checked);
+   if (item.key === 'skitours') syncSkiAttribution(input.checked);
  });
 });
 

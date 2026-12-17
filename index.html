@@ -213,7 +213,7 @@ html, body, #map {
 <script>
 const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v3';
 function readLayerSettings() {
-    const defaults = { basemap:'satellite', slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, snowshoe:false, pistes:false, lifts:false };
+    const defaults = { basemap:'satellite', slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false };
     let stored = {};
     try { stored = JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}'); } catch (_) {}
     try {
@@ -223,7 +223,9 @@ function readLayerSettings() {
             if (incoming && typeof incoming === 'object') stored = { ...stored, ...incoming };
         }
     } catch (_) {}
-    return { ...defaults, ...stored };
+    const settings = { ...defaults, ...stored };
+    delete settings.snowshoe;
+    return settings;
 }
 const layerSettings = readLayerSettings();
 function buildViewSwitchUrl(file) {
@@ -236,6 +238,18 @@ function saveLayerSettings() {
 
 const map = L.map('map');
 map.attributionControl.addAttribution('© OpenStreetMap-Mitwirkende (ODbL)');
+
+const SKI_ATTRIBUTION = '© ÖAV, DAV, AVS – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0<br>© Österreichischer Alpenverein, Deutscher Alpenverein, Alpenverein Südtirol – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0';
+let skiAttributionVisible = false;
+function syncSkiAttribution(visible) {
+    if (visible && !skiAttributionVisible) {
+        map.attributionControl.addAttribution(SKI_ATTRIBUTION);
+        skiAttributionVisible = true;
+    } else if (!visible && skiAttributionVisible) {
+        map.attributionControl.removeAttribution(SKI_ATTRIBUTION);
+        skiAttributionVisible = false;
+    }
+}
 
 // Wechsel zur 3D-Karte
 const viewSwitch = L.control({ position: 'topleft' });
@@ -782,8 +796,7 @@ const osmOverlayDefs = [
   ['roads','Straßen & Wege','strassen_wege.geojson'],
   ['peaks','Gipfel','gipfel.geojson'],
   ['parking','Parkplätze','parkplaetze.geojson'],
-  ['skitours','Skitouren','skitouren.geojson'],
-  ['snowshoe','Schneeschuhtouren','schneeschuhwege.geojson'],
+  ['skitours','Skitouren','skitouren_alpenverein.geojson'],
   ['pistes','Skipisten','skipisten.geojson'],
   ['lifts','Lifte','lifte.geojson']
 ];
@@ -798,7 +811,6 @@ function makeOsmStyle(key, feature) {
   if (key === 'peaks') return {color:'#111',weight:0.7,fillColor:'#111',fillOpacity:1,radius:2.5};
   if (key === 'parking') return {color:'#1267b1',weight:1.2,opacity:0.9,fillColor:'#d9ecff',fillOpacity:0.25,radius:4};
   if (key === 'skitours') return {color:'#087bd3',weight:3.2,opacity:0.98,dashArray:'10 7',lineCap:'round'};
-  if (key === 'snowshoe') return {color:'#69bfff',weight:3.2,opacity:0.98,dashArray:'2 5',lineCap:'round'};
   if (key === 'pistes') {
     // Rodelbahnen (piste:type=sled) werden unabhängig vom Schwierigkeitsgrad lila dargestellt.
     if (p['piste:type'] === 'sled') return {color:'#a020f0',weight:3,opacity:0.95};
@@ -815,7 +827,7 @@ const osmZoomRanges = {
   water:[9,11], waterLine:[12,14],
   hiking:[12,14], roads:[14,17],
   peaks:[13,15], parking:[10,12],
-  skitours:[12,14], snowshoe:[12,14],
+  skitours:[12,14],
   pistes:[12,14], lifts:[12,14]
 };
 function updateOsmZoom() {
@@ -896,6 +908,7 @@ osmOverlayDefs.forEach(([key,label,file]) => {
   if (layerSettings[key]) layer.addTo(map);
 });
 map.on('zoomend',updateOsmZoom);
+syncSkiAttribution(!!layerSettings.skitours);
 
 // ============================================
 // EBENENAUSWAHL
@@ -922,6 +935,7 @@ map.on('overlayadd', function(event) {
     if (event.layer === snowStations) layerSettings.stations = true;
     if (event.layer === winterProtection) layerSettings.protection = true;
     osmOverlayDefs.forEach(([key]) => { if(event.layer===osmLayers[key]) layerSettings[key]=true; });
+    if (event.layer === osmLayers.skitours) syncSkiAttribution(true);
     saveLayerSettings();
 });
 map.on('overlayremove', function(event) {
@@ -929,6 +943,7 @@ map.on('overlayremove', function(event) {
     if (event.layer === snowStations) layerSettings.stations = false;
     if (event.layer === winterProtection) layerSettings.protection = false;
     osmOverlayDefs.forEach(([key]) => { if(event.layer===osmLayers[key]) layerSettings[key]=false; });
+    if (event.layer === osmLayers.skitours) syncSkiAttribution(false);
     saveLayerSettings();
 });
 
