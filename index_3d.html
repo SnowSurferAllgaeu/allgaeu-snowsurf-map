@@ -1001,30 +1001,29 @@ map.on('load', function() {
             'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0, 14, 0.58]
         }
     });
-    map.addSource('contours-100m-labels-source', {
-        type: 'geojson',
-        data: 'hoehenlinien_beschriftung.geojson',
-        maxzoom: 15
-    });
+    // Höhenbeschriftung direkt auf den Höhenlinien: wiederholt entlang jedes Linienzuges.
     map.addLayer({
         id: 'contours-100m-labels',
         type: 'symbol',
-        source: 'contours-100m-labels-source',
-        minzoom: 14,
+        source: 'contours-100m-source',
+        minzoom: 12.5,
         layout: {
             visibility: 'none',
-            'text-field': ['get', 'label'],
+            'symbol-placement': 'line',
+            'symbol-spacing': 520,
+            'text-field': ['concat', ['to-string', ['get', 'elevation_m']], ' m'],
             'text-font': ['Open Sans Semibold', 'Arial Unicode MS Regular'],
-            'text-size': 10,
+            'text-size': 11,
             'text-allow-overlap': false,
             'text-ignore-placement': false,
-            'text-padding': 10
+            'text-padding': 4,
+            'text-keep-upright': true
         },
         paint: {
             'text-color': '#fffdf4',
             'text-halo-color': '#303030',
-            'text-halo-width': 1.4,
-            'text-opacity': ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14.5, 0.9]
+            'text-halo-width': 1.5,
+            'text-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.5, 0.95]
         }
     });
     setBaseMap(layerSettings.basemap);

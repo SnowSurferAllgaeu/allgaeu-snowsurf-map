@@ -375,7 +375,7 @@ let contourLabels = L.geoJSON(null, {
 });
 function updateContourLabelsVisibility() {
     const visible = layerSettings.basemap === 'satellite' &&
-        layerSettings.contours && map.hasLayer(contours100m) && map.getZoom() >= 14;
+        layerSettings.contours && map.hasLayer(contours100m) && map.getZoom() >= 12.5;
     if (visible && !map.hasLayer(contourLabels)) contourLabels.addTo(map);
     if (!visible && map.hasLayer(contourLabels)) map.removeLayer(contourLabels);
 }
