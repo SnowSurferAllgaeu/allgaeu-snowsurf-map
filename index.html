@@ -213,7 +213,7 @@ html, body, #map {
 <script>
 const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v3';
 function readLayerSettings() {
-    const defaults = { basemap:'satellite', slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false };
+    const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false };
     let stored = {};
     try { stored = JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}'); } catch (_) {}
     try {
@@ -304,6 +304,48 @@ const slope = L.tileLayer(
 slope.setOpacity(layerSettings.opacity / 100);
 if (layerSettings.slope) slope.addTo(map);
 
+
+// ============================================
+// HÖHENLINIEN (100 m, aus Mapterhorn-DEM)
+// ============================================
+
+function contourOpacity() {
+    if (layerSettings.basemap !== 'satellite') return 0;
+    const z = map.getZoom();
+    if (z <= 12) return 0;
+    if (z >= 14) return 0.58;
+    return 0.58 * ((z - 12) / 2);
+}
+
+const contours100m = L.geoJSON(null, {
+    attribution: 'Höhenlinien: Mapterhorn',
+    style: function () {
+        return {
+            color: '#f1eee5',
+            weight: 0.75,
+            opacity: contourOpacity(),
+            lineCap: 'round',
+            lineJoin: 'round'
+        };
+    },
+    interactive: false
+});
+
+fetch('hoehenlinien_100m.geojson')
+    .then(response => {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+    })
+    .then(data => {
+        contours100m.addData(data);
+        if (layerSettings.contours && !map.hasLayer(contours100m)) contours100m.addTo(map);
+        contours100m.setStyle({ opacity: contourOpacity() });
+    })
+    .catch(error => console.error('100-m-Höhenlinien konnten nicht geladen werden:', error));
+
+map.on('zoomend', function () {
+    contours100m.setStyle({ opacity: contourOpacity() });
+});
 
 // ============================================
 // WINTERLICHE WILDSCHUTZ- UND SCHONGEBIETE
@@ -915,6 +957,7 @@ syncSkiAttribution(!!layerSettings.skitours);
 // ============================================
 
 const overlayControlObjects = {
+    'Höhenlinien (100 m)': contours100m,
     'Hangneigung (1 m)': slope,
     'Schneehöhen-Messstationen': snowStations,
     'Winterliche Wildschutz- und Schongebiete': winterProtection
@@ -928,9 +971,11 @@ L.control.layers(
 
 map.on('baselayerchange', function(event) {
     layerSettings.basemap = event.name === 'Satellit (Esri)' ? 'satellite' : 'topo';
+    contours100m.setStyle({ opacity: contourOpacity() });
     saveLayerSettings();
 });
 map.on('overlayadd', function(event) {
+    if (event.layer === contours100m) layerSettings.contours = true;
     if (event.layer === slope) layerSettings.slope = true;
     if (event.layer === snowStations) layerSettings.stations = true;
     if (event.layer === winterProtection) layerSettings.protection = true;
@@ -939,6 +984,7 @@ map.on('overlayadd', function(event) {
     saveLayerSettings();
 });
 map.on('overlayremove', function(event) {
+    if (event.layer === contours100m) layerSettings.contours = false;
     if (event.layer === slope) layerSettings.slope = false;
     if (event.layer === snowStations) layerSettings.stations = false;
     if (event.layer === winterProtection) layerSettings.protection = false;

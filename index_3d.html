@@ -221,6 +221,7 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
         <label><input type="radio" name="basemap" value="topo"> OpenTopoMap</label>
         <label><input type="radio" name="basemap" value="satellite"> Satellit (Esri)</label>
         <hr>
+        <label><input type="checkbox" id="contoursToggle"> Höhenlinien (100 m)</label>
         <label><input type="checkbox" id="slopeToggle"> Hangneigung (1 m)</label>
         <label><input type="checkbox" id="stationsToggle"> Schneehöhen-Messstationen</label>
         <label><input type="checkbox" id="protectionToggle"> Winterliche Wildschutz- und Schongebiete</label>
@@ -261,7 +262,7 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-
 
 const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v3';
 function readLayerSettings() {
-    const defaults = { basemap:'satellite', slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false };
+    const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false };
     let stored = {};
     try { stored = JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}'); } catch (_) {}
     try {
@@ -301,6 +302,7 @@ mapPanelToggle.addEventListener('click', function() {
 document.querySelectorAll('input[name="basemap"]').forEach(input => {
     input.checked = input.value === layerSettings.basemap;
 });
+document.getElementById('contoursToggle').checked = layerSettings.contours;
 document.getElementById('slopeToggle').checked = layerSettings.slope;
 document.getElementById('stationsToggle').checked = layerSettings.stations;
 document.getElementById('protectionToggle').checked = layerSettings.protection;
@@ -426,6 +428,14 @@ function setBaseMap(value) {
     if (!map.getLayer('opentopo') || !map.getLayer('satellite')) return;
     map.setLayoutProperty('opentopo', 'visibility', value === 'topo' ? 'visible' : 'none');
     map.setLayoutProperty('satellite', 'visibility', value === 'satellite' ? 'visible' : 'none');
+    updateContoursVisibility();
+}
+
+function updateContoursVisibility() {
+    if (map.getLayer('contours-100m')) {
+        const visible = layerSettings.basemap === 'satellite' && layerSettings.contours;
+        map.setLayoutProperty('contours-100m', 'visibility', visible ? 'visible' : 'none');
+    }
 }
 
 document.querySelectorAll('input[name="basemap"]').forEach(input => {
@@ -435,6 +445,13 @@ document.querySelectorAll('input[name="basemap"]').forEach(input => {
         saveLayerSettings();
     });
 });
+const contoursToggle = document.getElementById('contoursToggle');
+contoursToggle.addEventListener('change', function() {
+    layerSettings.contours = this.checked;
+    updateContoursVisibility();
+    saveLayerSettings();
+});
+
 const slopeToggle = document.getElementById('slopeToggle');
 const slopeLegend = document.getElementById('slopeLegend');
 
@@ -965,7 +982,25 @@ async function loadSnowStations() {
 }
 
 map.on('load', function() {
+    map.addSource('contours-100m-source', {
+        type: 'geojson',
+        data: 'hoehenlinien_100m.geojson',
+        maxzoom: 14,
+        attribution: 'Höhenlinien: Mapterhorn'
+    });
+    map.addLayer({
+        id: 'contours-100m',
+        type: 'line',
+        source: 'contours-100m-source',
+        layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+            'line-color': '#f1eee5',
+            'line-width': 1.0,
+            'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0, 14, 0.58]
+        }
+    });
     setBaseMap(layerSettings.basemap);
+    updateContoursVisibility();
     updateSlopeVisibility(layerSettings.slope);
     if (map.getLayer('slope')) map.setPaintProperty('slope', 'raster-opacity', layerSettings.opacity / 100);
     const protectionVisibility = layerSettings.protection ? 'visible' : 'none';
