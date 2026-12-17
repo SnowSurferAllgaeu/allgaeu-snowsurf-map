@@ -234,7 +234,7 @@ html, body, #map {
 <script>
 const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v3';
 function readLayerSettings() {
-    const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false, webcams:false };
+    const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, protection:false, opacity:100, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false, webcams:false };
     let stored = {};
     try { stored = JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}'); } catch (_) {}
     try {
@@ -246,6 +246,7 @@ function readLayerSettings() {
     } catch (_) {}
     const settings = { ...defaults, ...stored };
     delete settings.snowshoe;
+    delete settings.forest;
     return settings;
 }
 const layerSettings = readLayerSettings();
@@ -900,7 +901,6 @@ fetch('webcams.geojson')
 // OPENSTREETMAP-OVERLAYS
 // ============================================
 const osmOverlayDefs = [
-  ['forest','Waldflächen','wald.geojson'],
   ['water','Gewässer','gewaesser.geojson'],
   ['hiking','Wanderwege','wanderwege.geojson'],
   ['roads','Straßen & Wege','strassen_wege.geojson'],
@@ -914,7 +914,6 @@ const osmLayers = {};
 const zoomFade = (z, min, max) => Math.max(0, Math.min(1, (z-min)/(max-min)));
 function makeOsmStyle(key, feature) {
   const p = feature.properties || {};
-  if (key === 'forest') return {color:'#286b35',weight:0.6,opacity:0.65,fillColor:'#39834a',fillOpacity:0.22};
   if (key === 'water') return {color:'#238bd1',weight:1.5,opacity:0.8,fillColor:'#55b8e8',fillOpacity:0.28};
   if (key === 'hiking') return {color:'#ffffff',weight:2.6,opacity:1,dashArray:'3 3',lineCap:'round'};
   if (key === 'roads') return {color:'#ffffff',weight:2.6,opacity:1,lineCap:'round'};
@@ -933,7 +932,6 @@ function makeOsmStyle(key, feature) {
 // Linienhafte OSM-Overlays erscheinen bewusst erst bei größerem Zoom.
 // Die Werte geben den Zoom an, ab dem das Einblenden beginnt bzw. vollendet ist.
 const osmZoomRanges = {
-  forest:[10,12], forestLine:[12,14],
   water:[9,11], waterLine:[12,14],
   hiking:[12,14], roads:[14,17],
   peaks:[13,15], parking:[10,12],
@@ -951,7 +949,6 @@ function updateOsmZoom() {
         let strokeOpacity = opacity;
         let areaOpacity = opacity;
         const geometryType = l.feature && l.feature.geometry && l.feature.geometry.type;
-        if (key === 'forest') strokeOpacity = zoomFade(z, ...osmZoomRanges.forestLine);
         if (key === 'water') {
           strokeOpacity = zoomFade(z, ...osmZoomRanges.waterLine);
           if (geometryType === 'LineString' || geometryType === 'MultiLineString') areaOpacity = 0;

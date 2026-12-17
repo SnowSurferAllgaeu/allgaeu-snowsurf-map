@@ -246,7 +246,6 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
         <label><input type="checkbox" id="webcamsToggle"> Webcams</label>
         <label><input type="checkbox" id="protectionToggle"> Winterliche Wildschutz- und Schongebiete</label>
         <hr>
-        <label><input type="checkbox" id="forestToggle"> Waldflächen</label>
         <label><input type="checkbox" id="waterToggle"> Gewässer</label>
         <label><input type="checkbox" id="hikingToggle"> Wanderwege</label>
         <label><input type="checkbox" id="roadsToggle"> Straßen & Wege</label>
@@ -271,7 +270,7 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-
 
 const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v3';
 function readLayerSettings() {
-    const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false, webcams:false };
+    const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, protection:false, opacity:100, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false, webcams:false };
     let stored = {};
     try { stored = JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}'); } catch (_) {}
     try {
@@ -283,6 +282,7 @@ function readLayerSettings() {
     } catch (_) {}
     const settings = { ...defaults, ...stored };
     delete settings.snowshoe;
+    delete settings.forest;
     return settings;
 }
 const layerSettings = readLayerSettings();
@@ -545,7 +545,6 @@ async function loadWebcams() {
 
 // OSM-Overlays: GeoJSON-Quellen mit zoomabhängigem, weich ausblendendem Stil
 const OSM_LAYERS = [
-  {key:'forest',file:'wald.geojson',label:'Waldflächen',type:'fill'},
   {key:'water',file:'gewaesser.geojson',label:'Gewässer',type:'mixed'},
   {key:'hiking',file:'wanderwege.geojson',label:'Wanderwege',type:'line'},
   {key:'roads',file:'strassen_wege.geojson',label:'Straßen & Wege',type:'line'},
@@ -556,7 +555,6 @@ const OSM_LAYERS = [
   {key:'lifts',file:'lifte.geojson',label:'Lifte',type:'line'}
 ];
 const OSM_ZOOM = {
- forest:[10,12],forestLine:[12,14],
  water:[9,11],waterLine:[12,14],
  hiking:[12,14],roads:[14,17],
  peaks:[13,15],parking:[10,12],
@@ -582,19 +580,7 @@ function addOsmLayers() {
      const vis=layerSettings[item.key]?'visible':'none';
      const opacity=zoomOpacity(item.key);
 
-     if(item.key==='forest') {
-       map.addLayer({
-         id:'osm-forest-fill',type:'fill',source:sourceId,
-         paint:{'fill-color':'#39834a','fill-opacity':zoomOpacity('forest',0.24)},
-         layout:{visibility:vis}
-       });
-       const forestLineOpacity=zoomOpacity('forestLine');
-       map.addLayer({
-         id:'osm-forest-line',type:'line',source:sourceId,
-         paint:{'line-color':'#286b35','line-width':0.6,'line-opacity':forestLineOpacity},
-         layout:{visibility:vis}
-       });
-     } else if(item.key==='water') {
+     if(item.key==='water') {
        const waterLineOpacity=zoomOpacity('waterLine');
        map.addLayer({
          id:'osm-water-line',type:'line',source:sourceId,
