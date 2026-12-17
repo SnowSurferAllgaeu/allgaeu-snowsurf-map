@@ -793,7 +793,7 @@ function makeOsmStyle(key, feature) {
   const p = feature.properties || {};
   if (key === 'forest') return {color:'#286b35',weight:0.6,opacity:0.65,fillColor:'#39834a',fillOpacity:0.22};
   if (key === 'water') return {color:'#238bd1',weight:1.5,opacity:0.8,fillColor:'#55b8e8',fillOpacity:0.28};
-  if (key === 'hiking') return {color:'#ffd43b',weight:2.6,opacity:1,dashArray:'3 3',lineCap:'round'};
+  if (key === 'hiking') return {color:'#ffffff',weight:2.6,opacity:1,dashArray:'3 3',lineCap:'round'};
   if (key === 'roads') return {color:'#ffffff',weight:2.6,opacity:1,lineCap:'round'};
   if (key === 'peaks') return {color:'#111',weight:0.7,fillColor:'#111',fillOpacity:1,radius:2.5};
   if (key === 'parking') return {color:'#1267b1',weight:1.2,opacity:0.9,fillColor:'#d9ecff',fillOpacity:0.25,radius:4};

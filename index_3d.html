@@ -552,7 +552,7 @@ function addOsmLayers() {
        });
      } else {
        let color='#ffffff',dash=null,width=2.6;
-       if(item.key==='hiking'){color='#ffd43b';dash=[2,2];width=2.6;}
+       if(item.key==='hiking'){color='#ffffff';dash=[2,2];width=2.6;}
        if(item.key==='skitours'){color='#087bd3';dash=[10,7];width=3.2;}
        if(item.key==='snowshoe'){color='#69bfff';dash=[2,5];width=3.2;}
        if(item.key==='pistes'){color=['case',['==',['get','piste:type'],'sled'],'#a020f0',['match',['get','piste:difficulty'],'novice','#159447','easy','#159447','intermediate','#2478d4','advanced','#d83232','expert','#222222','freeride','#a64ac9','#777']];width=3;}
