@@ -222,6 +222,7 @@ html, body, #map {
 }
 .leaflet-tooltip.summit-label:before { display:none; }
 
+.webcam-marker-icon { background:transparent; border:0; }
 </style>
 </head>
 
@@ -233,7 +234,7 @@ html, body, #map {
 <script>
 const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v3';
 function readLayerSettings() {
-    const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false };
+    const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false, webcams:false };
     let stored = {};
     try { stored = JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}'); } catch (_) {}
     try {
@@ -863,7 +864,36 @@ setInterval(loadSnowStations, STATION_REFRESH_INTERVAL);
 
 // Schneehöhen-Messstationen standardmäßig in der Karte anzeigen.
 // Die Layer-Auswahl erkennt dadurch den aktivierten Zustand ebenfalls korrekt.
+
 if (layerSettings.stations) snowStations.addTo(map);
+
+// ============================================
+// WEBCAMS – externe Links, keine eingebetteten Bilder
+// ============================================
+const webcamsLayer = L.layerGroup();
+const webcamIcon = L.divIcon({
+    className: 'webcam-marker-icon',
+    html: '<span style="display:flex;align-items:center;justify-content:center;width:23px;height:23px;border-radius:50%;background:#263b50;color:#fff;border:2px solid #fff;box-shadow:0 1px 5px #333;font:14px Arial,sans-serif;">📷</span>',
+    iconSize: [27,27], iconAnchor: [13,13]
+});
+fetch('webcams.geojson')
+    .then(r => { if (!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(data => {
+        (data.features || []).forEach(feature => {
+            const p = feature.properties || {};
+            const [lon,lat] = feature.geometry.coordinates;
+            const marker = L.marker([lat,lon], {icon:webcamIcon, title:p.name || 'Webcam'});
+            marker.bindTooltip((p.name || 'Webcam') + ' · ' + (p.provider || '') + (p.coordinate_precision === 'approximate' ? ' · Standort ungefähr' : ''));
+            marker.on('click', function () {
+                if (p.url && /^https:\/\//i.test(p.url)) window.open(p.url, '_blank', 'noopener');
+            });
+            marker.addTo(webcamsLayer);
+        });
+        if (layerSettings.webcams && !map.hasLayer(webcamsLayer)) webcamsLayer.addTo(map);
+        console.log('Webcams geladen:', (data.features || []).length);
+    })
+    .catch(e => console.error('Webcams konnten nicht geladen werden:', e));
+
 
 
 // ============================================
@@ -998,6 +1028,7 @@ const overlayControlObjects = {
     'Höhenlinien (100 m)': contours100m,
     'Hangneigung (1 m)': slope,
     'Schneehöhen-Messstationen': snowStations,
+    'Webcams': webcamsLayer,
     'Winterliche Wildschutz- und Schongebiete': winterProtection
 };
 osmOverlayDefs.forEach(([key,label]) => { overlayControlObjects[label] = osmLayers[key]; });
@@ -1017,6 +1048,7 @@ map.on('overlayadd', function(event) {
     if (event.layer === contours100m) { layerSettings.contours = true; updateContourLabelsVisibility(); }
     if (event.layer === slope) layerSettings.slope = true;
     if (event.layer === snowStations) layerSettings.stations = true;
+    if (event.layer === webcamsLayer) layerSettings.webcams = true;
     if (event.layer === winterProtection) layerSettings.protection = true;
     osmOverlayDefs.forEach(([key]) => { if(event.layer===osmLayers[key]) layerSettings[key]=true; });
     if (event.layer === osmLayers.skitours) syncSkiAttribution(true);
@@ -1026,6 +1058,7 @@ map.on('overlayremove', function(event) {
     if (event.layer === contours100m) { layerSettings.contours = false; updateContourLabelsVisibility(); }
     if (event.layer === slope) layerSettings.slope = false;
     if (event.layer === snowStations) layerSettings.stations = false;
+    if (event.layer === webcamsLayer) layerSettings.webcams = false;
     if (event.layer === winterProtection) layerSettings.protection = false;
     osmOverlayDefs.forEach(([key]) => { if(event.layer===osmLayers[key]) layerSettings[key]=false; });
     if (event.layer === osmLayers.skitours) syncSkiAttribution(false);

@@ -243,6 +243,7 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
         <label><input type="checkbox" id="contoursToggle"> Höhenlinien (100 m)</label>
         <label><input type="checkbox" id="slopeToggle"> Hangneigung (1 m)</label>
         <label><input type="checkbox" id="stationsToggle"> Schneehöhen-Messstationen</label>
+        <label><input type="checkbox" id="webcamsToggle"> Webcams</label>
         <label><input type="checkbox" id="protectionToggle"> Winterliche Wildschutz- und Schongebiete</label>
         <hr>
         <label><input type="checkbox" id="forestToggle"> Waldflächen</label>
@@ -270,7 +271,7 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-
 
 const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v3';
 function readLayerSettings() {
-    const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false };
+    const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, protection:false, opacity:100, forest:false, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false, webcams:false };
     let stored = {};
     try { stored = JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}'); } catch (_) {}
     try {
@@ -313,6 +314,7 @@ document.querySelectorAll('input[name="basemap"]').forEach(input => {
 document.getElementById('contoursToggle').checked = layerSettings.contours;
 document.getElementById('slopeToggle').checked = layerSettings.slope;
 document.getElementById('stationsToggle').checked = layerSettings.stations;
+document.getElementById('webcamsToggle').checked = !!layerSettings.webcams;
 document.getElementById('protectionToggle').checked = layerSettings.protection;
 document.getElementById('opacitySlider').value = layerSettings.opacity;
 document.getElementById('opacityValue').textContent = layerSettings.opacity + ' %';
@@ -415,6 +417,8 @@ map.addControl(new maplibregl.ScaleControl({maxWidth:150, unit:'metric'}), 'bott
 function syncSkiAttribution(visible) { /* Copyright steht im aufklappbaren Info-i. */ }
 
 let stationMarkers = [];
+let webcamMarkers = [];
+let webcamsVisible = !!layerSettings.webcams;
 let stationsVisible = layerSettings.stations;
 const STATION_DATA_URL = 'https://raw.githubusercontent.com/SnowSurferAllgaeu/allgaeu-snowsurf-map/station-data/schneestationen.json';
 // Direkte Einzelseiten des Lawinenwarndienstes Bayern
@@ -499,6 +503,45 @@ document.getElementById('stationsToggle').addEventListener('change', function() 
     });
 });
 
+
+// Webcams: Marker führen direkt zur jeweiligen öffentlichen Kameraseite.
+document.getElementById('webcamsToggle').addEventListener('change', function() {
+    layerSettings.webcams = this.checked;
+    webcamsVisible = this.checked;
+    saveLayerSettings();
+    webcamMarkers.forEach(marker => {
+        marker.getElement().style.display = webcamsVisible ? '' : 'none';
+    });
+});
+
+async function loadWebcams() {
+    try {
+        const response = await fetch('webcams.geojson');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const data = await response.json();
+        webcamMarkers.forEach(marker => marker.remove());
+        webcamMarkers = [];
+        (data.features || []).forEach(feature => {
+            const p = feature.properties || {};
+            const [lon,lat] = feature.geometry.coordinates;
+            const element = document.createElement('div');
+            element.className = 'webcam-marker';
+            element.textContent = '📷';
+            element.title = (p.name || 'Webcam') + ' · ' + (p.provider || '') + (p.coordinate_precision === 'approximate' ? ' · Standort ungefähr' : '');
+            element.style.cssText = 'width:25px;height:25px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#263b50;border:2px solid white;box-shadow:0 1px 5px rgba(0,0,0,.7);font:14px Arial,sans-serif;cursor:pointer;';
+            if (!webcamsVisible) element.style.display = 'none';
+            element.addEventListener('click', function(ev) {
+                ev.stopPropagation();
+                if (p.url && /^https:\/\//i.test(p.url)) window.open(p.url, '_blank', 'noopener');
+            });
+            const marker = new maplibregl.Marker({element,anchor:'center'}).setLngLat([lon,lat]).addTo(map);
+            webcamMarkers.push(marker);
+        });
+        console.log('Webcams geladen:', (data.features || []).length);
+    } catch (error) {
+        console.error('Webcams konnten nicht geladen werden:', error);
+    }
+}
 
 // OSM-Overlays: GeoJSON-Quellen mit zoomabhängigem, weich ausblendendem Stil
 const OSM_LAYERS = [
@@ -1038,6 +1081,7 @@ map.on('load', function() {
     if (fit && Number.isFinite(fit.zoom)) map.setMinZoom(fit.zoom - 2.0);
     loadSnowStations();
     setInterval(loadSnowStations, STATION_REFRESH_INTERVAL);
+    loadWebcams();
     console.log('3D-Karte erfolgreich geladen.');
 });
 
