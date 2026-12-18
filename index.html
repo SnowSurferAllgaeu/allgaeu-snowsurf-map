@@ -173,9 +173,8 @@ html, body, #map {
     stroke-width: 2;
 }
 
-/* Runder 2D/3D-Umschalter direkt neben dem Logo */
+/* Drei gleich große, bündig ausgerichtete runde Karten-Buttons */
 .view-switch, .view-switch-3d {
-    position:absolute; top:10px; left:94px; z-index:1001;
     width:76px; height:76px; box-sizing:border-box;
     display:flex; flex-direction:column; overflow:hidden;
     border:2px solid #111; border-radius:50%;
@@ -190,7 +189,7 @@ html, body, #map {
 .view-switch a.active, .view-switch-3d a.active { background:#111; color:#fff; }
 .view-switch a:hover:not(.active), .view-switch-3d a:hover:not(.active) { background:#e9e9e9; }
 @media (max-width:600px) {
-    .view-switch, .view-switch-3d { top:8px; left:68px; width:52px; height:52px; font-size:12px; }
+    .view-switch, .view-switch-3d { width:52px; height:52px; font-size:12px; }
 }
 
 
@@ -242,11 +241,12 @@ html, body, #map {
 }
 
 
+/* Logo, Ansichtsumschalter und Ebenenmenü in einer bündigen Reihe */
+.leaflet-top.leaflet-left { display:flex; flex-direction:row; align-items:flex-start; }
+.leaflet-top.leaflet-left .leaflet-control { margin-top:10px; margin-bottom:0; }
+.leaflet-top.leaflet-left .leaflet-control:first-child { margin-left:94px; }
+.leaflet-top.leaflet-left .leaflet-control-layers { margin-left:8px; border:0; border-radius:50%; background:transparent; box-shadow:none; }
 /* Runder Hamburger-Button für die Kartenebenen */
-.leaflet-top.leaflet-right .leaflet-control-layers {
-    margin-top:10px; margin-right:10px; border:0; border-radius:50%;
-    background:transparent; box-shadow:none;
-}
 .leaflet-control-layers-toggle {
     width:76px !important; height:76px !important;
     border:0; border-radius:50%; background:#fff !important;
@@ -262,6 +262,9 @@ html, body, #map {
     padding:8px 10px !important; box-shadow:0 1px 5px #777 !important;
 }
 @media (max-width:600px) {
+    .leaflet-top.leaflet-left .leaflet-control { margin-top:8px; }
+    .leaflet-top.leaflet-left .leaflet-control:first-child { margin-left:68px; }
+    .leaflet-top.leaflet-left .leaflet-control-layers { margin-left:8px; }
     .leaflet-control-layers-toggle { width:52px !important; height:52px !important; }
     .leaflet-control-layers-toggle::after { font-size:25px; }
 }
@@ -1077,7 +1080,7 @@ osmOverlayDefs.forEach(([key,label]) => { overlayControlObjects[label] = osmLaye
 L.control.layers(
     { 'OpenTopoMap': openTopo, 'Satellit (Esri)': satellite },
     overlayControlObjects,
-    { collapsed: true }
+    { collapsed: true, position: 'topleft' }
 ).addTo(map);
 
 map.on('baselayerchange', function(event) {
