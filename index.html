@@ -193,6 +193,51 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
     #mapBrandLogo { width:52px; top:8px; left:8px; }
 }
 
+
+/* Kartenebenen-Menü: eingeklappt als kompakter runder Menüknopf */
+.map-panel {
+    position:absolute; top:10px; right:10px; z-index:1001;
+    width:270px; max-width:calc(100vw - 20px);
+    box-sizing:border-box;
+    background:rgba(255,255,255,.96);
+    border-radius:9px;
+    box-shadow:0 1px 6px rgba(0,0,0,.35);
+    color:#222; font:13px/1.45 Arial,sans-serif;
+    overflow:hidden;
+}
+.map-panel-header {
+    min-height:42px; display:flex; align-items:center;
+    justify-content:space-between; gap:10px;
+    padding:4px 5px 4px 12px; box-sizing:border-box;
+    font-weight:bold;
+}
+.map-panel-toggle {
+    flex:0 0 42px; width:42px; height:42px;
+    border:0; border-radius:50%;
+    background:rgba(255,255,255,.98); color:#222;
+    box-shadow:0 1px 5px rgba(0,0,0,.25);
+    font:22px/1 Arial,sans-serif; cursor:pointer;
+}
+.map-panel-content { padding:2px 12px 12px; }
+.map-panel-content label {
+    display:flex; align-items:flex-start; gap:8px;
+    margin:8px 0; cursor:pointer;
+}
+.map-panel-content input { flex:0 0 auto; margin:2px 0 0; }
+.map-panel-content hr { border:0; border-top:1px solid #ddd; margin:9px 0; }
+.map-panel.collapsed {
+    width:auto; max-width:none;
+    background:transparent; box-shadow:none; overflow:visible;
+}
+.map-panel.collapsed .map-panel-header { padding:0; min-height:42px; }
+.map-panel.collapsed .map-panel-header span,
+.map-panel.collapsed .map-panel-content { display:none; }
+.map-panel.collapsed .map-panel-toggle { display:block; }
+@media (max-width:600px) {
+    .map-panel { top:8px; right:8px; width:min(270px,calc(100vw - 16px)); }
+    .map-panel-toggle { width:42px; height:42px; }
+}
+
 </style>
 </head>
 <body>
@@ -234,6 +279,15 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
 </div>
 <div class="map-status">3D-Ansicht · Erweitertes Allgäu</div>
 <div class="slope-legend" id="slopeLegend"><button type="button" class="legend-toggle-3d" id="legendToggle3d" aria-expanded="false">Hangneigung ▸</button><div class="slope-legend-content-3d"><div class="slope-legend-row"><span class="slope-legend-color" style="background:transparent"></span>&lt; 10° – transparent</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,245,220)"></span>10–15°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(190,225,155)"></span>15–20°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(55,125,55)"></span>20–25°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(245,210,65)"></span>25–30°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,45,40)"></span>30–35°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(185,25,25)"></span>35–40°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(115,10,15)"></span>40–45°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(45,0,5)"></span>≥ 45°</div></div></div>
+
+<div class="info-i-3d" id="infoI3d">
+  <button type="button" id="infoToggle3d" aria-expanded="false">ⓘ Info</button>
+  <div class="info-i-content-3d">
+    <b>Quellen & Lizenzen</b>
+    <p><b>Skitouren:</b><br>© ÖAV, DAV, AVS – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0</p>
+    <p>© Österreichischer Alpenverein, Deutscher Alpenverein, Alpenverein Südtirol – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0</p>
+  </div>
+</div>
 
 <script type="module">
 import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.mjs';
@@ -1042,12 +1096,4 @@ map.on('error', event => console.error('MapLibre-Fehler:', event.error));
 </body>
 </html>
 
-<div class="info-i-3d" id="infoI3d">
-  <button type="button" id="infoToggle3d" aria-expanded="false">ⓘ Info</button>
-  <div class="info-i-content-3d">
-    <b>Quellen & Lizenzen</b>
-    <p><b>Skitouren:</b><br>© ÖAV, DAV, AVS – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0</p>
-    <p>© Österreichischer Alpenverein, Deutscher Alpenverein, Alpenverein Südtirol – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0</p>
-  </div>
-</div>
 
