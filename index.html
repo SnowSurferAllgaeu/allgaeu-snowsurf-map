@@ -241,11 +241,18 @@ html, body, #map {
 }
 
 
-/* Logo, Ansichtsumschalter und Ebenenmenü in einer bündigen Reihe */
-.leaflet-top.leaflet-left { display:flex; flex-direction:row; align-items:flex-start; }
-.leaflet-top.leaflet-left .leaflet-control { margin-top:10px; margin-bottom:0; }
-.leaflet-top.leaflet-left .leaflet-control:first-child { margin-left:94px; }
-.leaflet-top.leaflet-left .leaflet-control-layers { margin-left:8px; border:0; border-radius:50%; background:transparent; box-shadow:none; }
+/* Logo links oben; Menü und 2D/3D rechts oben untereinander */
+.leaflet-top.leaflet-right { display:flex; flex-direction:column; align-items:flex-end; }
+.leaflet-top.leaflet-right .leaflet-control { margin:10px 10px 0 0; }
+.leaflet-top.leaflet-right .leaflet-control-layers { order:1; border:0; border-radius:50%; background:transparent; box-shadow:none; }
+.leaflet-top.leaflet-right .view-switch { order:2; }
+.opacity-control { display:none; order:3; }
+.leaflet-bottom.leaflet-right { display:flex; flex-direction:column; align-items:flex-end; }
+.leaflet-bottom.leaflet-right .slope-legend-control { order:1; }
+.leaflet-bottom.leaflet-right .opacity-control { order:2; }
+.leaflet-bottom.leaflet-right .leaflet-control-scale { order:3; }
+.leaflet-bottom.leaflet-right .leaflet-control { float:none; margin:0 10px 8px 0; }
+.leaflet-bottom.leaflet-right .opacity-control { margin-bottom:8px; }
 /* Runder Hamburger-Button für die Kartenebenen */
 .leaflet-control-layers-toggle {
     width:76px !important; height:76px !important;
@@ -262,10 +269,9 @@ html, body, #map {
     padding:8px 10px !important; box-shadow:0 1px 5px #777 !important;
 }
 @media (max-width:600px) {
-    .leaflet-top.leaflet-left .leaflet-control { margin-top:8px; }
-    .leaflet-top.leaflet-left .leaflet-control:first-child { margin-left:68px; }
-    .leaflet-top.leaflet-left .leaflet-control-layers { margin-left:8px; }
+    .leaflet-top.leaflet-right .leaflet-control { margin:8px 8px 0 0; }
     .leaflet-control-layers-toggle { width:52px !important; height:52px !important; }
+    .leaflet-bottom.leaflet-right .leaflet-control { margin-right:8px; }
     .leaflet-control-layers-toggle::after { font-size:25px; }
 }
 
@@ -305,7 +311,7 @@ function saveLayerSettings() {
     catch (error) { console.warn('Layer-Einstellungen konnten nicht gespeichert werden:', error); }
 }
 
-const map = L.map('map');
+const map = L.map('map', { zoomControl: false });
 map.attributionControl.addAttribution('© OpenStreetMap-Mitwirkende (ODbL)');
 
 function syncSkiAttribution(visible) {
@@ -313,7 +319,7 @@ function syncSkiAttribution(visible) {
 }
 
 // Wechsel zur 3D-Karte
-const viewSwitch = L.control({ position: 'topleft' });
+const viewSwitch = L.control({ position: 'topright' });
 viewSwitch.onAdd = function () {
     const div = L.DomUtil.create('div', 'view-switch');
     div.innerHTML = '<a class="active" href="#" aria-label="Aktuelle 2D-Ansicht">2D</a><a href="index_3d.html" aria-label="Zur 3D-Ansicht">3D</a>';
@@ -466,7 +472,7 @@ fetch('schutzgebiete_bereinigt.geojson')
 // DECKKRAFT-SCHIEBEREGLER HANGNEIGUNG
 // ============================================
 
-const opacityControl = L.control({ position: 'topright' });
+const opacityControl = L.control({ position: 'bottomright' });
 
 opacityControl.onAdd = function () {
     const div = L.DomUtil.create('div', 'opacity-control');
@@ -503,6 +509,11 @@ opacityControl.onAdd = function () {
 };
 
 opacityControl.addTo(map);
+function syncSlopeOpacityControl() {
+    const container = opacityControl.getContainer();
+    if (container) container.style.display = map.hasLayer(slope) ? 'block' : 'none';
+}
+syncSlopeOpacityControl();
 
 
 // ============================================
@@ -1080,7 +1091,7 @@ osmOverlayDefs.forEach(([key,label]) => { overlayControlObjects[label] = osmLaye
 L.control.layers(
     { 'OpenTopoMap': openTopo, 'Satellit (Esri)': satellite },
     overlayControlObjects,
-    { collapsed: true, position: 'topleft' }
+    { collapsed: true, position: 'topright' }
 ).addTo(map);
 
 map.on('baselayerchange', function(event) {
@@ -1091,7 +1102,7 @@ map.on('baselayerchange', function(event) {
 });
 map.on('overlayadd', function(event) {
     if (event.layer === contours100m) { layerSettings.contours = true; updateContourLabelsVisibility(); }
-    if (event.layer === slope) layerSettings.slope = true;
+    if (event.layer === slope) { layerSettings.slope = true; syncSlopeOpacityControl(); }
     if (event.layer === snowStations) layerSettings.stations = true;
     if (event.layer === webcamsLayer) layerSettings.webcams = true;
     if (event.layer === winterProtection) layerSettings.protection = true;
@@ -1101,7 +1112,7 @@ map.on('overlayadd', function(event) {
 });
 map.on('overlayremove', function(event) {
     if (event.layer === contours100m) { layerSettings.contours = false; updateContourLabelsVisibility(); }
-    if (event.layer === slope) layerSettings.slope = false;
+    if (event.layer === slope) { layerSettings.slope = false; syncSlopeOpacityControl(); }
     if (event.layer === snowStations) layerSettings.stations = false;
     if (event.layer === webcamsLayer) layerSettings.webcams = false;
     if (event.layer === winterProtection) layerSettings.protection = false;
@@ -1115,6 +1126,7 @@ map.on('overlayremove', function(event) {
 // ============================================
 
 L.control.scale({
+    position: 'bottomright',
     metric: true,
     imperial: false
 }).addTo(map);
