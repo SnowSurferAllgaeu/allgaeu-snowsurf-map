@@ -183,17 +183,6 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
 }
 .maplibregl-popup { max-width:370px !important; }
 
-/* Dezentes SnowSurfMap-Logo */
-#mapBrandLogo {
-    position:absolute; top:10px; left:10px; z-index:1000;
-    width:76px; height:auto; pointer-events:none;
-    filter:drop-shadow(0 1px 2px rgba(0,0,0,.28));
-}
-@media (max-width:600px) {
-    #mapBrandLogo { width:52px; top:8px; left:8px; }
-}
-
-
 /* Kartenebenen-Menü: Das Logo ist zugleich der Menü-Button */
 .map-panel {
     position:absolute; top:10px; right:10px; z-index:1001;
@@ -323,7 +312,6 @@ const mapPanelToggle = document.getElementById('mapPanelToggle');
 mapPanelToggle.addEventListener('click', function() {
     const expanded = mapPanel.classList.toggle('collapsed') === false;
     mapPanelToggle.setAttribute('aria-expanded', String(expanded));
-    mapPanelToggle.textContent = '☰';
     mapPanelToggle.setAttribute('aria-label', expanded ? 'Kartenebenen schließen' : 'Kartenebenen öffnen');
     mapPanelToggle.title = expanded ? 'Kartenebenen schließen' : 'Kartenebenen öffnen';
 });
@@ -431,7 +419,7 @@ const map = new maplibregl.Map({
 
 map.addControl(new maplibregl.NavigationControl({
     visualizePitch:true, showZoom:false, showCompass:true
-}), 'top-right');
+}), 'top-left');
 map.addControl(new maplibregl.ScaleControl({maxWidth:150, unit:'metric'}), 'bottom-right');
 
 function syncSkiAttribution(visible) { /* Copyright steht im aufklappbaren Info-i. */ }
