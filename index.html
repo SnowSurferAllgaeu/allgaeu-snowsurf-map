@@ -245,6 +245,7 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
     <div class="map-panel-content" id="mapPanelContent">
         <label><input type="radio" name="basemap" value="topo"> OpenTopoMap</label>
         <label><input type="radio" name="basemap" value="satellite"> Satellit (Esri)</label>
+        <label><input type="radio" name="basemap" value="official"> Amtliche Luftbilder (Bayern / BW / Österreich)</label>
         <hr>
         <label><input type="checkbox" id="contoursToggle"> Höhenlinien (100 m)</label>
         <label><input type="checkbox" id="slopeToggle"> Hangneigung (1 m)</label>
@@ -296,6 +297,7 @@ function readLayerSettings() {
         }
     } catch (_) {}
     const settings = { ...defaults, ...stored };
+    if (!['topo', 'satellite', 'official'].includes(settings.basemap)) settings.basemap = 'satellite';
     delete settings.snowshoe;
     delete settings.forest;
     return settings;
@@ -369,6 +371,35 @@ const map = new maplibregl.Map({
                 maxzoom: 19,
                 attribution: 'Tiles © Esri'
             },
+            // Amtliche Orthofotos: Bayern (DOP20), Baden-Württemberg (INSPIRE DOP20), Österreich (basemap.at).
+            // Esri bleibt darunter als Rückfallebene für Bereiche ohne amtliche Abdeckung.
+            austriaOrthoSource: {
+                type: 'raster',
+                tiles: ['https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg'],
+                tileSize: 256,
+                minzoom: 7,
+                maxzoom: 19,
+                bounds: [8.782379, 46.358770, 17.5, 49.037872],
+                attribution: 'Orthofoto © basemap.at (CC BY 4.0)'
+            },
+            bavariaOrthoSource: {
+                type: 'raster',
+                tiles: ['https://geoservices.bayern.de/od/wms/dop/v1/dop20?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=by_dop20c&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE&CRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}'],
+                tileSize: 256,
+                minzoom: 7,
+                maxzoom: 19,
+                bounds: [8.9, 47.2, 13.9, 50.7],
+                attribution: 'Bayerische Vermessungsverwaltung – www.geodaten.bayern.de'
+            },
+            bwOrthoSource: {
+                type: 'raster',
+                tiles: ['https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_INSP_BW_Orthofoto_DOP20?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=OI.OrthoimageCoverage&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE&CRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}'],
+                tileSize: 256,
+                minzoom: 7,
+                maxzoom: 19,
+                bounds: [7.5, 47.4, 10.6, 49.8],
+                attribution: 'Orthofotos © Landesamt für Geoinformation und Landentwicklung Baden-Württemberg (LGL)'
+            },
             terrainSource: {
                 type: 'raster-dem',
                 url: 'https://tiles.mapterhorn.com/tilejson.json'
@@ -389,6 +420,9 @@ const map = new maplibregl.Map({
         layers: [
             { id:'opentopo', type:'raster', source:'opentopo' },
             { id:'satellite', type:'raster', source:'satelliteSource', layout:{visibility:'none'} },
+            { id:'official-austria-ortho', type:'raster', source:'austriaOrthoSource', layout:{visibility:'none'} },
+            { id:'official-bavaria-ortho', type:'raster', source:'bavariaOrthoSource', layout:{visibility:'none'} },
+            { id:'official-bw-ortho', type:'raster', source:'bwOrthoSource', layout:{visibility:'none'} },
             {
                 id:'slope', type:'raster', source:'slopeSource',
                 paint:{'raster-opacity':1, 'raster-resampling':'nearest'}
@@ -441,13 +475,18 @@ const STATION_REFRESH_INTERVAL = 30 * 60 * 1000;
 
 function setBaseMap(value) {
     if (!map.getLayer('opentopo') || !map.getLayer('satellite')) return;
+    const official = value === 'official';
     map.setLayoutProperty('opentopo', 'visibility', value === 'topo' ? 'visible' : 'none');
-    map.setLayoutProperty('satellite', 'visibility', value === 'satellite' ? 'visible' : 'none');
+    // Esri bleibt unter den amtlichen Diensten sichtbar und füllt deren Lücken.
+    map.setLayoutProperty('satellite', 'visibility', value === 'topo' ? 'none' : 'visible');
+    ['official-austria-ortho', 'official-bavaria-ortho', 'official-bw-ortho'].forEach(id => {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', official ? 'visible' : 'none');
+    });
     updateContoursVisibility();
 }
 
 function updateContoursVisibility() {
-    const visible = layerSettings.basemap === 'satellite' && layerSettings.contours;
+    const visible = (layerSettings.basemap === 'satellite' || layerSettings.basemap === 'official') && layerSettings.contours;
     if (map.getLayer('contours-100m')) map.setLayoutProperty('contours-100m', 'visibility', visible ? 'visible' : 'none');
     if (map.getLayer('contours-100m-labels')) map.setLayoutProperty('contours-100m-labels', 'visibility', visible ? 'visible' : 'none');
 }
