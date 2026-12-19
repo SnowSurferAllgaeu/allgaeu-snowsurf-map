@@ -733,15 +733,41 @@ function clearSkiTourSelection() {
    skiTourPopup.getElement().querySelectorAll('.ski-tour-choice').forEach(b=>b.classList.remove('active'));
  }
 }
-function selectSkiTour(feature) {
+let skiTourGeoJSONPromise = null;
+async function selectSkiTour(feature) {
  const props=feature.properties||{};
  const id=props.id;
  if(id===undefined || id===null) return;
+
+ // queryRenderedFeatures kann eine gekachelte/abgeschnittene Geometrie liefern.
+ // Deshalb für das Highlight immer das vollständige Original-Feature laden.
+ let fullFeature=feature;
+ try {
+   if(!skiTourGeoJSONPromise) {
+     skiTourGeoJSONPromise=fetch('skitouren_alpenverein.geojson').then(response=>{
+       if(!response.ok) throw new Error('Skitouren-GeoJSON konnte nicht geladen werden: '+response.status);
+       return response.json();
+     });
+   }
+   const data=await skiTourGeoJSONPromise;
+   const original=(data.features||[]).find(item=>
+     item.properties && String(item.properties.id)===String(id)
+   );
+   if(original) fullFeature=original;
+ } catch(error) {
+   console.error('Vollständiger Skitourenverlauf konnte nicht geladen werden:',error);
+ }
+
  selectedSkiTourId=id;
  const selectedSource=map.getSource('osm-skitours-selected');
  if(selectedSource) selectedSource.setData({
    type:'FeatureCollection',
-   features:[{type:'Feature',id:id,properties:props,geometry:feature.geometry}]
+   features:[{
+     type:'Feature',
+     id:id,
+     properties:fullFeature.properties||props,
+     geometry:fullFeature.geometry
+   }]
  });
 }
 function skiTourTitle(props) {
