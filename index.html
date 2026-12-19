@@ -177,6 +177,22 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
     display:inline-block; width:15px; height:11px;
     margin-right:6px; vertical-align:middle; border:1px solid #777;
 }
+.ski-tour-legend {
+    display:none; position:absolute; left:10px; bottom:112px; z-index:5;
+    box-sizing:border-box; max-height:calc(100vh - 150px); overflow-y:auto;
+    padding:8px 10px; border-radius:5px;
+    background:rgba(255,255,255,.96); box-shadow:0 1px 5px #777;
+    color:#222; font:12px/1.55 Arial,sans-serif;
+}
+.ski-tour-legend-title { font-weight:bold; margin-bottom:3px; white-space:nowrap; }
+.ski-tour-legend-row { white-space:nowrap; }
+.ski-tour-legend-row span {
+    display:inline-block; width:15px; height:11px; margin-right:6px;
+    vertical-align:middle; border:1px solid rgba(0,0,0,.35);
+}
+@media (max-width:600px) {
+    .ski-tour-legend { left:8px; bottom:92px; max-height:calc(100vh - 125px); }
+}
 .ski-tour-popup { min-width:220px; color:#222; font:13px/1.4 Arial,sans-serif; }
 .ski-tour-list { display:flex; flex-direction:column; gap:4px; margin-top:8px; max-height:260px; overflow-y:auto; }
 .ski-tour-choice { display:block; width:100%; text-align:left; border:1px solid #d5d5d5; border-radius:5px; background:#fff; padding:7px 8px; color:#222; font:12px/1.35 Arial,sans-serif; cursor:pointer; }
@@ -278,6 +294,19 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
 </div>
 
 <div class="slope-legend" id="slopeLegend"><button type="button" class="legend-toggle-3d" id="legendToggle3d" aria-expanded="false">Hangneigung ▸</button><div class="slope-legend-content-3d"><div class="slope-legend-row"><span class="slope-legend-color" style="background:transparent"></span>&lt; 10° – transparent</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,245,220)"></span>10–15°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(190,225,155)"></span>15–20°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(55,125,55)"></span>20–25°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(245,210,65)"></span>25–30°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,45,40)"></span>30–35°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(185,25,25)"></span>35–40°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(115,10,15)"></span>40–45°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(45,0,5)"></span>≥ 45°</div></div></div>
+
+<div class="ski-tour-legend" id="skiTourLegend" aria-live="polite">
+  <div class="ski-tour-legend-title">Selektierte Tour · Hangneigung</div>
+  <div class="ski-tour-legend-row"><span style="background:#D6DDD7"></span>&lt; 10°</div>
+  <div class="ski-tour-legend-row"><span style="background:#e1f5dc"></span>10–15°</div>
+  <div class="ski-tour-legend-row"><span style="background:#bee19b"></span>15–20°</div>
+  <div class="ski-tour-legend-row"><span style="background:#377d37"></span>20–25°</div>
+  <div class="ski-tour-legend-row"><span style="background:#f5d241"></span>25–30°</div>
+  <div class="ski-tour-legend-row"><span style="background:#e12d28"></span>30–35°</div>
+  <div class="ski-tour-legend-row"><span style="background:#b91919"></span>35–40°</div>
+  <div class="ski-tour-legend-row"><span style="background:#730a0f"></span>40–45°</div>
+  <div class="ski-tour-legend-row"><span style="background:#2d0005"></span>≥ 45°</div>
+</div>
 
 <div class="info-i-3d" id="infoI3d">
   <button type="button" id="infoToggle3d" aria-expanded="false">ⓘ Info</button>
@@ -731,6 +760,8 @@ let skiTourPopup = null;
 function clearSkiTourSelection() {
  skiTourSelectionRequest++;
  selectedSkiTourId=null;
+ const tourLegend=document.getElementById('skiTourLegend');
+ if(tourLegend) tourLegend.style.display='none';
  const selectedSource=map.getSource('osm-skitours-selected');
  if(selectedSource) selectedSource.setData({type:'FeatureCollection',features:[]});
  if(skiTourPopup) {
@@ -775,7 +806,7 @@ function loadSkiSlopeTile(z,x,y) {
  return skiSlopeTileCache.get(key);
 }
 function skiSlopeColorFromPixel(rgba) {
- if(!rgba || rgba[3]<32) return '#35D6C8'; // <10°: normale Skitourenfarbe
+ if(!rgba || rgba[3]<32) return '#D6DDD7'; // <10°: dezentes Grau-Grün
  let best=skiSlopePalette[0],bestDistance=Infinity;
  for(const entry of skiSlopePalette) {
    const distance=(rgba[0]-entry.r)**2+(rgba[1]-entry.g)**2+(rgba[2]-entry.b)**2;
@@ -846,6 +877,8 @@ async function selectSkiTour(feature) {
    console.error('Vollständiger Skitourenverlauf konnte nicht geladen werden:',error);
  }
  selectedSkiTourId=id;
+ const tourLegend=document.getElementById('skiTourLegend');
+ if(tourLegend) tourLegend.style.display='block';
  try {
    const coloredTour=await buildSlopeColoredTour(fullFeature);
    if(requestId!==skiTourSelectionRequest) return fullFeature;
