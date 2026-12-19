@@ -250,7 +250,6 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
         <label><input type="checkbox" id="contoursToggle"> Höhenlinien (100 m)</label>
         <label><input type="checkbox" id="slopeToggle"> Hangneigung (1 m)</label>
         <label><input type="checkbox" id="stationsToggle"> Schneehöhen-Messstationen</label>
-        <label><input type="checkbox" id="gfscToggle"> Schneebedeckung (Copernicus GFSC)</label>
         <label><input type="checkbox" id="webcamsToggle"> Webcams</label>
         <label><input type="checkbox" id="protectionToggle"> Winterliche Wildschutz- und Schongebiete</label>
         <hr>
@@ -281,7 +280,6 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
     <b>Quellen &amp; Lizenzen</b>
     <p><b>Basiskarten:</b><br>OpenTopoMap: Kartendaten © OpenStreetMap-Mitwirkende, SRTM; Kartendarstellung © OpenTopoMap (CC-BY-SA). Satellitenbilder: Tiles © Esri. Amtliche Orthofotos: © basemap.at (CC BY 4.0), Bayerische Vermessungsverwaltung, Landesamt für Geoinformation und Landentwicklung Baden-Württemberg (LGL).</p>
     <p><b>Hangneigung &amp; Höhenlinien:</b><br>Mapterhorn-Höhendaten. Kartendarstellung mit MapLibre.</p>
-    <p><b>Schneebedeckung:</b><br>Copernicus Land Monitoring Service (CLMS), Daily Cumulative Gap-filled Fractional Snow Cover (GFSC), 60 m. Schneebedeckungsgrad 0–100 %, kein Schneehöhenwert. <a href="https://land.copernicus.eu/en/products/snow" target="_blank" rel="noopener">Datensatz &amp; Informationen</a>.</p>
     <p><b>Schneehöhen-Messstationen:</b><br>LWD Bayern.</p>
     <p><b>Webcams:</b><br>Panomax, Roundshot und foto-webcam.eu; Bildrechte bei den jeweiligen Betreibern.</p>
     <p><b>OSM-Kartenlayer:</b><br>© OpenStreetMap-Mitwirkende (ODbL).</p>
@@ -295,7 +293,7 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-
 
 const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v3';
 function readLayerSettings() {
-    const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, gfsc:false, protection:false, opacity:100, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false, webcams:false };
+    const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, protection:false, opacity:100, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false, webcams:false };
     let stored = {};
     try { stored = JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}'); } catch (_) {}
     try {
@@ -411,16 +409,6 @@ const map = new maplibregl.Map({
                 bounds: [7.5, 47.4, 10.6, 49.8],
                 attribution: 'Orthofotos © Landesamt für Geoinformation und Landentwicklung Baden-Württemberg (LGL)'
             },
-            // Copernicus CLMS Daily Cumulative Gap-filled Fractional Snow Cover (GFSC), 60 m.
-            // Offizieller WMS-Endpunkt; Darstellung und Standardzeitpunkt kommen vom Dienst.
-            copernicusGfscSource: {
-                type: 'raster',
-                tiles: ['https://cryo.land.copernicus.eu/wms/GFSC/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=GFSC&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}'],
-                tileSize: 256,
-                minzoom: 5,
-                maxzoom: 14,
-                attribution: 'Copernicus Land Monitoring Service (CLMS) – GFSC'
-            },
             terrainSource: {
                 type: 'raster-dem',
                 url: 'https://tiles.mapterhorn.com/tilejson.json'
@@ -444,7 +432,6 @@ const map = new maplibregl.Map({
             { id:'official-austria-ortho', type:'raster', source:'austriaOrthoSource', layout:{visibility:'none'} },
             { id:'official-bavaria-ortho', type:'raster', source:'bavariaOrthoSource', layout:{visibility:'none'} },
             { id:'official-bw-ortho', type:'raster', source:'bwOrthoSource', layout:{visibility:'none'} },
-            { id:'copernicus-gfsc', type:'raster', source:'copernicusGfscSource', layout:{visibility:'none'}, paint:{'raster-opacity':0.78, 'raster-resampling':'nearest'} },
             {
                 id:'slope', type:'raster', source:'slopeSource',
                 paint:{'raster-opacity':1, 'raster-resampling':'nearest'}
@@ -576,13 +563,6 @@ document.getElementById('stationsToggle').addEventListener('change', function() 
 
 
 // Webcams: Marker führen direkt zur jeweiligen öffentlichen Kameraseite.
-document.getElementById('gfscToggle').addEventListener('change', function() {
-    layerSettings.gfsc = this.checked;
-    saveLayerSettings();
-    const visibility = this.checked ? 'visible' : 'none';
-    if (map.getLayer('copernicus-gfsc')) map.setLayoutProperty('copernicus-gfsc', 'visibility', visibility);
-});
-
 document.getElementById('webcamsToggle').addEventListener('change', function() {
     layerSettings.webcams = this.checked;
     webcamsVisible = this.checked;
@@ -1156,7 +1136,6 @@ map.on('load', function() {
     setBaseMap(layerSettings.basemap);
     updateContoursVisibility();
     updateSlopeVisibility(layerSettings.slope);
-    if (map.getLayer('copernicus-gfsc')) map.setLayoutProperty('copernicus-gfsc', 'visibility', layerSettings.gfsc ? 'visible' : 'none');
     if (map.getLayer('slope')) map.setPaintProperty('slope', 'raster-opacity', layerSettings.opacity / 100);
     const protectionVisibility = layerSettings.protection ? 'visible' : 'none';
     ['winter-protection-fill', 'winter-protection-line'].forEach(id => {
