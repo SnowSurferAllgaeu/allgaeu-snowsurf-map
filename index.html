@@ -691,7 +691,7 @@ function addOsmLayers() {
        if(dash) paint['line-dasharray']=dash;
        map.addLayer({
          id:'osm-'+item.key+'-line',type:'line',source:sourceId,
-         paint,layout:{visibility:vis}
+         paint,layout:{visibility:vis,...(item.key==='skitours'?{'line-cap':'round','line-join':'round'}:{})}
        });
        if(item.key==='skitours') {
          // Separate GeoJSON source avoids feature-state/touch-rendering inconsistencies on mobile.
@@ -701,7 +701,7 @@ function addOsmLayers() {
          map.addLayer({
            id:'osm-skitours-highlight',type:'line',source:'osm-skitours-selected',
            paint:{'line-color':'#ffe600','line-width':9,'line-opacity':1},
-           layout:{visibility:vis}
+           layout:{visibility:vis,'line-cap':'round','line-join':'round'}
          });
        }
      }
