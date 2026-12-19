@@ -760,7 +760,7 @@ function openSkiTourPopup(event) {
  const routes=Array.from(byId.values()).sort((a,b)=>skiTourTitle(a.properties).localeCompare(skiTourTitle(b.properties),'de'));
  if(!routes.length) return;
  const html='<div class="ski-tour-popup"><strong>Touren über diesen Abschnitt ('+routes.length+')</strong><div class="ski-tour-list">'+
-   routes.map(feature=>'<button type="button" class="ski-tour-choice" data-route-id="'+String(feature.properties.id).replace(/[^0-9-]/g,'')+'">'+escapeHtml(skiTourTitle(feature.properties))+'</button>').join('')+
+   routes.map((feature,index)=>'<button type="button" class="ski-tour-choice" data-route-index="'+index+'">'+escapeHtml(skiTourTitle(feature.properties))+'</button>').join('')+
    '</div><div class="ski-tour-hint">Tour auswählen, um ihren gesamten Verlauf hervorzuheben.</div></div>';
  if(skiTourPopup) skiTourPopup.remove();
  skiTourPopup=new maplibregl.Popup({closeButton:true,closeOnClick:false,maxWidth:'340px'})
@@ -768,7 +768,7 @@ function openSkiTourPopup(event) {
  skiTourPopup.getElement().querySelectorAll('.ski-tour-choice').forEach(button=>{
    button.addEventListener('click',function(ev){
      ev.preventDefault(); ev.stopPropagation();
-     const chosen=routes.find(f=>String(f.properties.id)===button.dataset.routeId);
+     const chosen=routes[Number(button.dataset.routeIndex)];
      if(chosen) {
        selectSkiTour(chosen);
        skiTourPopup.getElement().querySelectorAll('.ski-tour-choice').forEach(b=>b.classList.toggle('active',b===button));
