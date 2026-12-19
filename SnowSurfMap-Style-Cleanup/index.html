@@ -159,7 +159,7 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
 .slope-legend-content-3d { display:none; padding:0 10px 8px; }
 .slope-legend.open .slope-legend-content-3d { display:block; }
 .info-i-3d {
-    position:absolute; left:10px; bottom:55px; z-index:6;
+    position:absolute; right:10px; bottom:10px; z-index:6;
     background:rgba(255,255,255,.96); border-radius:5px;
     box-shadow:0 1px 5px #777; font:12px/1.45 Arial,sans-serif;
     color:#222; max-width:calc(100vw - 30px);
@@ -271,21 +271,21 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
     <input id="opacitySlider" type="range" min="0" max="100" value="100" step="1">
 </div>
 <div class="map-status">3D-Ansicht · Erweitertes Allgäu</div>
-<div class="gfsc-legend" id="gfscLegend" style="display:none;position:absolute;right:10px;bottom:62px;z-index:5;background:rgba(255,255,255,.94);padding:8px 10px;border-radius:6px;box-shadow:0 1px 5px rgba(0,0,0,.28);font:12px/1.4 Arial,sans-serif;max-width:210px;">
-  <b>Copernicus – Schneebedeckung</b><br>
-  <span>GFSC · Anteil der schneebedeckten Fläche</span><br>
-  <img src="https://cryo.land.copernicus.eu/wms/GFSC/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&LAYER=GFSC" alt="Legende Schneebedeckungsgrad" style="display:block;max-width:185px;max-height:120px;margin-top:4px;" onerror="this.style.display='none';">
-  <span style="color:#555">0–100 % · 60 m Raster · tägliches Produkt</span>
-</div>
+
 <div class="slope-legend" id="slopeLegend"><button type="button" class="legend-toggle-3d" id="legendToggle3d" aria-expanded="false">Hangneigung ▸</button><div class="slope-legend-content-3d"><div class="slope-legend-row"><span class="slope-legend-color" style="background:transparent"></span>&lt; 10° – transparent</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,245,220)"></span>10–15°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(190,225,155)"></span>15–20°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(55,125,55)"></span>20–25°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(245,210,65)"></span>25–30°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,45,40)"></span>30–35°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(185,25,25)"></span>35–40°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(115,10,15)"></span>40–45°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(45,0,5)"></span>≥ 45°</div></div></div>
 
 <div class="info-i-3d" id="infoI3d">
   <button type="button" id="infoToggle3d" aria-expanded="false">ⓘ Info</button>
   <div class="info-i-content-3d">
-    <b>Quellen & Lizenzen</b>
+    <b>Quellen &amp; Lizenzen</b>
+    <p><b>Basiskarten:</b><br>OpenTopoMap: © OpenStreetMap-Mitwirkende. Satellitenbilder: © Esri. Amtliche Orthofotos: © basemap.at (CC BY 4.0), Bayerische Vermessungsverwaltung, Landesamt für Geoinformation und Landentwicklung Baden-Württemberg (LGL).</p>
+    <p><b>Hangneigung &amp; Höhenlinien:</b><br>Mapterhorn-Höhendaten.</p>
     <p><b>Schneebedeckung:</b><br>Copernicus Land Monitoring Service (CLMS), Daily Cumulative Gap-filled Fractional Snow Cover (GFSC), 60 m. Schneebedeckungsgrad 0–100 %, kein Schneehöhenwert. <a href="https://land.copernicus.eu/en/products/snow" target="_blank" rel="noopener">Datensatz &amp; Informationen</a>.</p>
-    <p><b>Skitouren:</b><br>© ÖAV, DAV, AVS – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0</p>
-    <p>© Österreichischer Alpenverein, Deutscher Alpenverein, Alpenverein Südtirol – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0</p>
+    <p><b>Schneehöhen-Messstationen:</b><br>LWD Bayern.</p>
+    <p><b>Webcams:</b><br>Panomax, Roundshot und foto-webcam.eu; Bildrechte bei den jeweiligen Betreibern.</p>
+    <p><b>OSM-Kartenlayer:</b><br>© OpenStreetMap-Mitwirkende (ODbL).</p>
+    <p><b>Skitouren:</b><br>© ÖAV, DAV, AVS – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0.</p>
+    <p>© Österreichischer Alpenverein, Deutscher Alpenverein, Alpenverein Südtirol – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0.</p>
   </div>
 </div>
 
@@ -579,7 +579,6 @@ document.getElementById('gfscToggle').addEventListener('change', function() {
     saveLayerSettings();
     const visibility = this.checked ? 'visible' : 'none';
     if (map.getLayer('copernicus-gfsc')) map.setLayoutProperty('copernicus-gfsc', 'visibility', visibility);
-    document.getElementById('gfscLegend').style.display = this.checked ? 'block' : 'none';
 });
 
 document.getElementById('webcamsToggle').addEventListener('change', function() {
@@ -1156,7 +1155,6 @@ map.on('load', function() {
     updateContoursVisibility();
     updateSlopeVisibility(layerSettings.slope);
     if (map.getLayer('copernicus-gfsc')) map.setLayoutProperty('copernicus-gfsc', 'visibility', layerSettings.gfsc ? 'visible' : 'none');
-    document.getElementById('gfscLegend').style.display = layerSettings.gfsc ? 'block' : 'none';
     if (map.getLayer('slope')) map.setPaintProperty('slope', 'raster-opacity', layerSettings.opacity / 100);
     const protectionVisibility = layerSettings.protection ? 'visible' : 'none';
     ['winter-protection-fill', 'winter-protection-line'].forEach(id => {
