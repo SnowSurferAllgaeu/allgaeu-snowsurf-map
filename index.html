@@ -270,16 +270,17 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
     <b>Deckkraft Hangneigung: <span id="opacityValue">100 %</span></b><br>
     <input id="opacitySlider" type="range" min="0" max="100" value="100" step="1">
 </div>
-<div class="map-status">3D-Ansicht · Erweitertes Allgäu</div>
 
 <div class="slope-legend" id="slopeLegend"><button type="button" class="legend-toggle-3d" id="legendToggle3d" aria-expanded="false">Hangneigung ▸</button><div class="slope-legend-content-3d"><div class="slope-legend-row"><span class="slope-legend-color" style="background:transparent"></span>&lt; 10° – transparent</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,245,220)"></span>10–15°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(190,225,155)"></span>15–20°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(55,125,55)"></span>20–25°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(245,210,65)"></span>25–30°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,45,40)"></span>30–35°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(185,25,25)"></span>35–40°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(115,10,15)"></span>40–45°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(45,0,5)"></span>≥ 45°</div></div></div>
 
 <div class="info-i-3d" id="infoI3d">
   <button type="button" id="infoToggle3d" aria-expanded="false">ⓘ Info</button>
   <div class="info-i-content-3d">
+    <b>SnowSurfMap · Erweitertes Allgäu</b>
+    <p><b>Kartenansicht:</b><br>3D-Ansicht des erweiterten Allgäus.</p>
     <b>Quellen &amp; Lizenzen</b>
-    <p><b>Basiskarten:</b><br>OpenTopoMap: © OpenStreetMap-Mitwirkende. Satellitenbilder: © Esri. Amtliche Orthofotos: © basemap.at (CC BY 4.0), Bayerische Vermessungsverwaltung, Landesamt für Geoinformation und Landentwicklung Baden-Württemberg (LGL).</p>
-    <p><b>Hangneigung &amp; Höhenlinien:</b><br>Mapterhorn-Höhendaten.</p>
+    <p><b>Basiskarten:</b><br>OpenTopoMap: Kartendaten © OpenStreetMap-Mitwirkende, SRTM; Kartendarstellung © OpenTopoMap (CC-BY-SA). Satellitenbilder: Tiles © Esri. Amtliche Orthofotos: © basemap.at (CC BY 4.0), Bayerische Vermessungsverwaltung, Landesamt für Geoinformation und Landentwicklung Baden-Württemberg (LGL).</p>
+    <p><b>Hangneigung &amp; Höhenlinien:</b><br>Mapterhorn-Höhendaten. Kartendarstellung mit MapLibre.</p>
     <p><b>Schneebedeckung:</b><br>Copernicus Land Monitoring Service (CLMS), Daily Cumulative Gap-filled Fractional Snow Cover (GFSC), 60 m. Schneebedeckungsgrad 0–100 %, kein Schneehöhenwert. <a href="https://land.copernicus.eu/en/products/snow" target="_blank" rel="noopener">Datensatz &amp; Informationen</a>.</p>
     <p><b>Schneehöhen-Messstationen:</b><br>LWD Bayern.</p>
     <p><b>Webcams:</b><br>Panomax, Roundshot und foto-webcam.eu; Bildrechte bei den jeweiligen Betreibern.</p>
@@ -356,6 +357,7 @@ document.getElementById('infoToggle3d').addEventListener('click',function(){
 });
 const map = new maplibregl.Map({
     container: 'map',
+    attributionControl: false,
     center: REGION_CENTER,
     zoom: 9,
     pitch: 65,
