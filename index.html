@@ -694,13 +694,13 @@ function addOsmLayers() {
          paint,layout:{visibility:vis}
        });
        if(item.key==='skitours') {
+         // Separate GeoJSON source avoids feature-state/touch-rendering inconsistencies on mobile.
+         if(!map.getSource('osm-skitours-selected')) {
+           map.addSource('osm-skitours-selected',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+         }
          map.addLayer({
-           id:'osm-skitours-highlight',type:'line',source:sourceId,
-           paint:{
-             'line-color':['case',['boolean',['feature-state','selected'],false],'#ffe600','#35D6C8'],
-             'line-width':['case',['boolean',['feature-state','selected'],false],9,0],
-             'line-opacity':['case',['boolean',['feature-state','selected'],false],1,0]
-           },
+           id:'osm-skitours-highlight',type:'line',source:'osm-skitours-selected',
+           paint:{'line-color':'#ffe600','line-width':9,'line-opacity':1},
            layout:{visibility:vis}
          });
        }
@@ -726,18 +726,23 @@ OSM_LAYERS.forEach(item=>{
 let selectedSkiTourId = null;
 let skiTourPopup = null;
 function clearSkiTourSelection() {
- if(selectedSkiTourId!==null && map.getSource('osm-skitours')) {
-   map.setFeatureState({source:'osm-skitours',id:selectedSkiTourId},{selected:false});
- }
  selectedSkiTourId=null;
+ const selectedSource=map.getSource('osm-skitours-selected');
+ if(selectedSource) selectedSource.setData({type:'FeatureCollection',features:[]});
+ if(skiTourPopup) {
+   skiTourPopup.getElement().querySelectorAll('.ski-tour-choice').forEach(b=>b.classList.remove('active'));
+ }
 }
 function selectSkiTour(feature) {
  const props=feature.properties||{};
  const id=props.id;
  if(id===undefined || id===null) return;
- clearSkiTourSelection();
  selectedSkiTourId=id;
- map.setFeatureState({source:'osm-skitours',id:id},{selected:true});
+ const selectedSource=map.getSource('osm-skitours-selected');
+ if(selectedSource) selectedSource.setData({
+   type:'FeatureCollection',
+   features:[{type:'Feature',id:id,properties:props,geometry:feature.geometry}]
+ });
 }
 function skiTourTitle(props) {
  const named=(props.name && String(props.name).trim()) ? String(props.name).trim() : '';
@@ -773,6 +778,13 @@ function openSkiTourPopup(event) {
 }
 map.on('load',function(){
  map.on('click','osm-skitours-line',openSkiTourPopup);
+ map.on('click',function(event){
+   // A click on a ski-tour segment opens the route picker; any other map click clears the highlight.
+   const hits=map.queryRenderedFeatures(event.point,{layers:['osm-skitours-line']});
+   if(hits.length) return;
+   clearSkiTourSelection();
+   if(skiTourPopup) { skiTourPopup.remove(); skiTourPopup=null; }
+ });
  map.on('mouseenter','osm-skitours-line',()=>{if(layerSettings.skitours) map.getCanvas().style.cursor='pointer';});
  map.on('mouseleave','osm-skitours-line',()=>{map.getCanvas().style.cursor='';});
 });
