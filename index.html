@@ -1000,14 +1000,34 @@ async function loadSnowStations() {
         data.stations.forEach(station => {
             const element = document.createElement('div');
             element.className = 'station-marker';
+            element.textContent = '❄';
             element.title = station.name;
+            element.setAttribute('role', 'button');
+            element.setAttribute('aria-label', 'Schneemessstation ' + station.name);
+            element.style.cssText = [
+                'width:27px',
+                'height:27px',
+                'display:flex',
+                'align-items:center',
+                'justify-content:center',
+                'box-sizing:border-box',
+                'border-radius:50%',
+                'background:#1769aa',
+                'border:2px solid #fff',
+                'box-shadow:0 1px 5px rgba(0,0,0,.75)',
+                'color:#fff',
+                'font: bold 19px/1 Arial,sans-serif',
+                'cursor:pointer',
+                'z-index:10'
+            ].join(';');
             if (!stationsVisible) element.style.display = 'none';
 
             const marker = new maplibregl.Marker({element, anchor:'center'})
                 .setLngLat([station.lon, station.lat])
                 .addTo(map);
 
-            element.addEventListener('click', function () {
+            element.addEventListener('click', function (event) {
+                event.stopPropagation();
                 const stationUrl = LWD_STATION_URLS[station.name] || station.source_url;
                 if (stationUrl && /^https:\/\//i.test(stationUrl)) {
                     window.open(stationUrl, '_blank', 'noopener');
