@@ -415,7 +415,7 @@ const map = new maplibregl.Map({
             // Offizieller WMS-Endpunkt; Darstellung und Standardzeitpunkt kommen vom Dienst.
             copernicusGfscSource: {
                 type: 'raster',
-                tiles: ['https://cryo.land.copernicus.eu/wms/GFSC/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=GFSC&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE&CRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}'],
+                tiles: ['https://cryo.land.copernicus.eu/wms/GFSC/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=GFSC&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE&SRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}'],
                 tileSize: 256,
                 minzoom: 5,
                 maxzoom: 14,
