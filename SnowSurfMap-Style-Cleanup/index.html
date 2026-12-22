@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnowSurfMap Allgäu</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.css">
+<style>
+html, body, #map { height:100%; width:100%; margin:0; padding:0; }
+.station-popup {
+    font: 13px Arial, sans-serif;
+    line-height: 1.5;
+    width: 340px;
+    max-width: 100%;
+}
+
+.station-popup h3 {
+    margin: 0 0 5px 0;
+    font-size: 16px;
+}
+
+.station-snow {
+    font-size: 25px;
+    font-weight: bold;
+    color: #1769aa;
+    margin: 3px 0;
+}
+
+.station-update {
+    margin-top: 8px;
+    padding: 7px;
+    background: #eaf3fa;
+    border-radius: 4px;
+    font-weight: bold;
+}
+
+.station-source {
+    margin-top: 7px;
+    font-size: 11px;
+}
+
+.station-source a {
+    color: #1769aa;
+}
+
+.chart-heading {
+    font-weight: bold;
+    margin: 13px 0 5px;
+}
+
+.chart-modes {
+    display: flex;
+    gap: 5px;
+    margin: 7px 0;
+}
+
+.chart-modes button {
+    border: 1px solid #aaa;
+    background: #f5f5f5;
+    border-radius: 4px;
+    padding: 5px 12px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.chart-modes button.active {
+    background: #1769aa;
+    color: white;
+    border-color: #1769aa;
+}
+
+.chart-area {
+    width: 100%;
+    overflow: hidden;
+}
+
+.chart-area svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.chart-slider {
+    width: 100%;
+    margin: 5px 0 0;
+    cursor: pointer;
+}
+
+.chart-selected {
+    background: #eaf3fa;
+    border-radius: 4px;
+    padding: 7px;
+    margin-top: 5px;
+    font-size: 12px;
+}
+
+.chart-selected strong {
+    color: #1769aa;
+    font-size: 16px;
+}
+
+.chart-axis {
+    fill: #555;
+    font-size: 10px;
+}
+
+.chart-grid {
+    stroke: #ddd;
+    stroke-width: 1;
+}
+
+.chart-line {
+    fill: none;
+    stroke: #1686d9;
+    stroke-width: 2;
+}
+
+.chart-cursor {
+    stroke: #e07819;
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+}
+
+.chart-dot {
+    fill: #e07819;
+    stroke: white;
+    stroke-width: 2;
+}
+
+/* Drei gleich große, bündig ausgerichtete runde Karten-Buttons */
+.map-status {
+    position:absolute; bottom:22px; left:10px; z-index:4;
+    background:rgba(255,255,255,.92); padding:6px 9px;
+    border-radius:4px; font:12px Arial,sans-serif;
+}
+.opacity-floating {
+    position:absolute; right:10px; bottom:42px; z-index:1000;
+    display:none; box-sizing:border-box; width:220px; max-width:calc(100vw - 20px);
+    padding:9px 11px; border-radius:6px;
+    background:rgba(255,255,255,.96); box-shadow:0 1px 5px #777;
+    font:12px/1.4 Arial,sans-serif; color:#222;
+}
+.opacity-floating input[type="range"] { width:100%; margin:5px 0 0; }
+@media (max-width:600px) {
+    .opacity-floating { right:8px; bottom:40px; max-width:calc(100vw - 16px); }
+}
+
+.slope-legend {
+    position:absolute; right:10px; bottom:112px; z-index:4;
+    background:rgba(255,255,255,.96); padding:0;
+    border-radius:5px; box-shadow:0 1px 5px #777;
+    font:12px/1.6 Arial,sans-serif; color:#222;
+    pointer-events:auto;
+}
+.legend-toggle-3d {
+    border:0; background:transparent; padding:7px 10px;
+    border-radius:5px; font:bold 13px Arial,sans-serif; cursor:pointer;
+}
+.slope-legend-content-3d { display:none; padding:0 10px 8px; }
+.slope-legend.open .slope-legend-content-3d { display:block; }
+.info-i-3d {
+    position:absolute; right:10px; bottom:10px; z-index:6;
+    background:rgba(255,255,255,.96); border-radius:5px;
+    box-shadow:0 1px 5px #777; font:12px/1.45 Arial,sans-serif;
+    color:#222; max-width:calc(100vw - 30px);
+}
+.info-i-3d button {
+    border:0; background:transparent; padding:7px 10px;
+    border-radius:5px; font:bold 13px Arial,sans-serif; cursor:pointer;
+}
+.info-i-content-3d { display:none; padding:0 10px 9px; max-width:320px; }
+.info-i-3d.open .info-i-content-3d { display:block; }
+.info-i-content-3d p { margin:4px 0; }
+.slope-legend-title { font-weight:bold; margin-bottom:3px; }
+.slope-legend-row { white-space:nowrap; }
+.slope-legend-color {
+    display:inline-block; width:15px; height:11px;
+    margin-right:6px; vertical-align:middle; border:1px solid #777;
+}
+.maplibregl-popup-content {
+    max-height:calc(100vh - 90px); overflow-y:auto;
+    font-family:Arial,sans-serif; padding:12px;
+}
+.maplibregl-popup { max-width:370px !important; }
+
+/* Kartenebenen-Menü: Das Logo ist zugleich der Menü-Button */
+.map-panel {
+    position:absolute; top:10px; right:10px; z-index:1001;
+    width:270px; max-width:calc(100vw - 20px);
+    box-sizing:border-box;
+    background:rgba(255,255,255,.96);
+    border-radius:9px;
+    box-shadow:0 1px 6px rgba(0,0,0,.35);
+    color:#222; font:13px/1.45 Arial,sans-serif;
+    overflow:hidden;
+}
+.map-panel-header {
+    min-height:82px; display:flex; align-items:center;
+    justify-content:space-between; gap:10px;
+    padding:3px 5px 3px 12px; box-sizing:border-box;
+    font-weight:bold;
+}
+.map-panel-toggle {
+    flex:0 0 76px; width:76px; height:76px;
+    padding:0; border:0; border-radius:50%;
+    background:transparent; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+}
+.map-panel-toggle img {
+    display:block; width:100%; height:100%; object-fit:contain;
+    filter:drop-shadow(0 1px 2px rgba(0,0,0,.28));
+}
+.map-panel-content { padding:2px 12px 12px; }
+.map-panel-content label {
+    display:flex; align-items:flex-start; gap:8px;
+    margin:8px 0; cursor:pointer;
+}
+.map-panel-content input { flex:0 0 auto; margin:2px 0 0; }
+.map-panel-content hr { border:0; border-top:1px solid #ddd; margin:9px 0; }
+.map-panel.collapsed {
+    width:auto; max-width:none;
+    background:transparent; box-shadow:none; overflow:visible;
+}
+.map-panel.collapsed .map-panel-header { padding:0; min-height:76px; }
+.map-panel.collapsed .map-panel-header span,
+.map-panel.collapsed .map-panel-content { display:none; }
+.map-panel.collapsed .map-panel-toggle { display:flex; }
+@media (max-width:600px) {
+    .map-panel { top:8px; right:8px; width:min(270px,calc(100vw - 16px)); }
+    .map-panel-header { min-height:58px; }
+    .map-panel-toggle { flex-basis:52px; width:52px; height:52px; }
+    .map-panel.collapsed .map-panel-header { min-height:52px; }
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="map-panel collapsed" id="mapPanel">
+    <div class="map-panel-header">
+        <span>Kartenebenen</span>
+        <button class="map-panel-toggle" id="mapPanelToggle"
+                type="button" aria-label="Kartenebenen öffnen" title="Kartenebenen öffnen"
+                aria-expanded="false" aria-controls="mapPanelContent"><img src="snowsurfmap-logo.png" alt="" aria-hidden="true"></button>
+    </div>
+    <div class="map-panel-content" id="mapPanelContent">
+        <label><input type="radio" name="basemap" value="topo"> OpenTopoMap</label>
+        <label><input type="radio" name="basemap" value="satellite"> Satellit (Esri)</label>
+        <label><input type="radio" name="basemap" value="official"> Amtliche Luftbilder (Bayern / BW / Österreich)</label>
+        <hr>
+        <label><input type="checkbox" id="contoursToggle"> Höhenlinien (100 m)</label>
+        <label><input type="checkbox" id="slopeToggle"> Hangneigung (1 m)</label>
+        <label><input type="checkbox" id="stationsToggle"> Schneehöhen-Messstationen</label>
+        <label><input type="checkbox" id="gfscToggle"> Schneebedeckung (Copernicus GFSC)</label>
+        <label><input type="checkbox" id="webcamsToggle"> Webcams</label>
+        <label><input type="checkbox" id="protectionToggle"> Winterliche Wildschutz- und Schongebiete</label>
+        <hr>
+        <label><input type="checkbox" id="waterToggle"> Gewässer</label>
+        <label><input type="checkbox" id="hikingToggle"> Wanderwege</label>
+        <label><input type="checkbox" id="roadsToggle"> Straßen & Wege</label>
+        <label><input type="checkbox" id="peaksToggle" checked> Gipfel</label>
+        <label><input type="checkbox" id="parkingToggle"> Parkplätze</label>
+        <label><input type="checkbox" id="skitoursToggle"> Skitouren</label>
+        <label><input type="checkbox" id="pistesToggle"> Skipisten</label>
+        <label><input type="checkbox" id="liftsToggle"> Lifte</label>
+
+    </div>
+</div>
+
+<div class="opacity-row opacity-floating" id="opacityControl3d">
+    <b>Deckkraft Hangneigung: <span id="opacityValue">100 %</span></b><br>
+    <input id="opacitySlider" type="range" min="0" max="100" value="100" step="1">
+</div>
+
+<div class="slope-legend" id="slopeLegend"><button type="button" class="legend-toggle-3d" id="legendToggle3d" aria-expanded="false">Hangneigung ▸</button><div class="slope-legend-content-3d"><div class="slope-legend-row"><span class="slope-legend-color" style="background:transparent"></span>&lt; 10° – transparent</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,245,220)"></span>10–15°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(190,225,155)"></span>15–20°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(55,125,55)"></span>20–25°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(245,210,65)"></span>25–30°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(225,45,40)"></span>30–35°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(185,25,25)"></span>35–40°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(115,10,15)"></span>40–45°</div><div class="slope-legend-row"><span class="slope-legend-color" style="background:rgb(45,0,5)"></span>≥ 45°</div></div></div>
+
+<div class="info-i-3d" id="infoI3d">
+  <button type="button" id="infoToggle3d" aria-expanded="false">ⓘ Info</button>
+  <div class="info-i-content-3d">
+    <b>SnowSurfMap · Erweitertes Allgäu</b>
+    <p><b>Kartenansicht:</b><br>3D-Ansicht des erweiterten Allgäus.</p>
+    <b>Quellen &amp; Lizenzen</b>
+    <p><b>Basiskarten:</b><br>OpenTopoMap: Kartendaten © OpenStreetMap-Mitwirkende, SRTM; Kartendarstellung © OpenTopoMap (CC-BY-SA). Satellitenbilder: Tiles © Esri. Amtliche Orthofotos: © basemap.at (CC BY 4.0), Bayerische Vermessungsverwaltung, Landesamt für Geoinformation und Landentwicklung Baden-Württemberg (LGL).</p>
+    <p><b>Hangneigung &amp; Höhenlinien:</b><br>Mapterhorn-Höhendaten. Kartendarstellung mit MapLibre.</p>
+    <p><b>Schneebedeckung:</b><br>Copernicus Land Monitoring Service (CLMS), Daily Cumulative Gap-filled Fractional Snow Cover (GFSC), 60 m. Schneebedeckungsgrad 0–100 %, kein Schneehöhenwert. <a href="https://land.copernicus.eu/en/products/snow" target="_blank" rel="noopener">Datensatz &amp; Informationen</a>.</p>
+    <p><b>Schneehöhen-Messstationen:</b><br>LWD Bayern.</p>
+    <p><b>Webcams:</b><br>Panomax, Roundshot und foto-webcam.eu; Bildrechte bei den jeweiligen Betreibern.</p>
+    <p><b>OSM-Kartenlayer:</b><br>© OpenStreetMap-Mitwirkende (ODbL).</p>
+    <p><b>Skitouren:</b><br>© ÖAV, DAV, AVS – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0.</p>
+    <p>© Österreichischer Alpenverein, Deutscher Alpenverein, Alpenverein Südtirol – Ski Touring Routes for Austria, Germany and South Tyrol, CC BY-ND 4.0.</p>
+  </div>
+</div>
+
+<script type="module">
+import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.mjs';
+
+const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v3';
+function readLayerSettings() {
+    const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, gfsc:false, protection:false, opacity:100, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false, webcams:false };
+    let stored = {};
+    try { stored = JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}'); } catch (_) {}
+    try {
+        const fromUrl = new URLSearchParams(window.location.search).get('layers');
+        if (fromUrl) {
+            const incoming = JSON.parse(fromUrl);
+            if (incoming && typeof incoming === 'object') stored = { ...stored, ...incoming };
+        }
+    } catch (_) {}
+    const settings = { ...defaults, ...stored };
+    if (!['topo', 'satellite', 'official'].includes(settings.basemap)) settings.basemap = 'satellite';
+    delete settings.snowshoe;
+    delete settings.forest;
+    return settings;
+}
+const layerSettings = readLayerSettings();
+function saveLayerSettings() {
+    try { localStorage.setItem(LAYER_SETTINGS_KEY, JSON.stringify(layerSettings)); }
+    catch (error) { console.warn('Layer-Einstellungen konnten nicht gespeichert werden:', error); }
+}
+
+const mapPanel = document.getElementById('mapPanel');
+const mapPanelToggle = document.getElementById('mapPanelToggle');
+
+mapPanelToggle.addEventListener('click', function() {
+    const expanded = mapPanel.classList.toggle('collapsed') === false;
+    mapPanelToggle.setAttribute('aria-expanded', String(expanded));
+    mapPanelToggle.setAttribute('aria-label', expanded ? 'Kartenebenen schließen' : 'Kartenebenen öffnen');
+    mapPanelToggle.title = expanded ? 'Kartenebenen schließen' : 'Kartenebenen öffnen';
+});
+
+document.querySelectorAll('input[name="basemap"]').forEach(input => {
+    input.checked = input.value === layerSettings.basemap;
+});
+document.getElementById('contoursToggle').checked = layerSettings.contours;
+document.getElementById('slopeToggle').checked = layerSettings.slope;
+document.getElementById('stationsToggle').checked = layerSettings.stations;
+document.getElementById('gfscToggle').checked = !!layerSettings.gfsc;
+document.getElementById('webcamsToggle').checked = !!layerSettings.webcams;
+document.getElementById('protectionToggle').checked = layerSettings.protection;
+document.getElementById('opacitySlider').value = layerSettings.opacity;
+document.getElementById('opacityValue').textContent = layerSettings.opacity + ' %';
+
+const REGION_BOUNDS = [[9.852793, 47.270127], [10.714689, 47.767112]];
+const REGION_CENTER = [
+    (9.852793 + 10.714689) / 2,
+    (47.270127 + 47.767112) / 2
+];
+
+
+document.getElementById('legendToggle3d').addEventListener('click',function(){
+ const box=document.getElementById('slopeLegend'); box.classList.toggle('open');
+ const open=box.classList.contains('open'); this.setAttribute('aria-expanded',open);
+ this.textContent=open?'Hangneigung ▾':'Hangneigung ▸';
+});
+document.getElementById('infoToggle3d').addEventListener('click',function(){
+ const box=document.getElementById('infoI3d'); box.classList.toggle('open');
+ this.setAttribute('aria-expanded',box.classList.contains('open'));
+});
+const map = new maplibregl.Map({
+    container: 'map',
+    attributionControl: false,
+    center: REGION_CENTER,
+    zoom: 9,
+    pitch: 65,
+    bearing: -25,
+    maxPitch: 85,
+    maxZoom: 17,
+    maxBounds: REGION_BOUNDS,
+    style: {
+        version: 8,
+        sources: {
+            opentopo: {
+                type: 'raster',
+                tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png'],
+                tileSize: 256,
+                maxzoom: 17,
+                attribution: '© OpenStreetMap-Mitwirkende | OpenTopoMap'
+            },
+            satelliteSource: {
+                type: 'raster',
+                tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+                tileSize: 256,
+                maxzoom: 19,
+                attribution: 'Tiles © Esri'
+            },
+            // Amtliche Orthofotos: Bayern (DOP20), Baden-Württemberg (INSPIRE DOP20), Österreich (basemap.at).
+            // Esri bleibt darunter als Rückfallebene für Bereiche ohne amtliche Abdeckung.
+            austriaOrthoSource: {
+                type: 'raster',
+                tiles: ['https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg'],
+                tileSize: 256,
+                minzoom: 7,
+                maxzoom: 19,
+                bounds: [8.782379, 46.358770, 17.5, 49.037872],
+                attribution: 'Orthofoto © basemap.at (CC BY 4.0)'
+            },
+            bavariaOrthoSource: {
+                type: 'raster',
+                tiles: ['https://geoservices.bayern.de/od/wms/dop/v1/dop20?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=by_dop20c&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE&CRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}'],
+                tileSize: 256,
+                minzoom: 7,
+                maxzoom: 19,
+                bounds: [8.9, 47.2, 13.9, 50.7],
+                attribution: 'Bayerische Vermessungsverwaltung – www.geodaten.bayern.de'
+            },
+            bwOrthoSource: {
+                type: 'raster',
+                tiles: ['https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_INSP_BW_Orthofoto_DOP20?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=OI.OrthoimageCoverage&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE&CRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}'],
+                tileSize: 256,
+                minzoom: 7,
+                maxzoom: 19,
+                bounds: [7.5, 47.4, 10.6, 49.8],
+                attribution: 'Orthofotos © Landesamt für Geoinformation und Landentwicklung Baden-Württemberg (LGL)'
+            },
+            // Copernicus CLMS Daily Cumulative Gap-filled Fractional Snow Cover (GFSC), 60 m.
+            // Offizieller WMS-Endpunkt; Darstellung und Standardzeitpunkt kommen vom Dienst.
+            copernicusGfscSource: {
+                type: 'raster',
+                tiles: ['https://cryo.land.copernicus.eu/wms/GFSC/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=GFSC&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE&CRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}'],
+                tileSize: 256,
+                minzoom: 5,
+                maxzoom: 14,
+                attribution: 'Copernicus Land Monitoring Service (CLMS) – GFSC'
+            },
+            terrainSource: {
+                type: 'raster-dem',
+                url: 'https://tiles.mapterhorn.com/tilejson.json'
+            },
+            slopeSource: {
+                type: 'raster',
+                tiles: ['tiles_extended/{z}/{x}/{y}.png'],
+                tileSize: 256,
+                minzoom: 8,
+                maxzoom: 17,
+                attribution: 'Hangneigung aus Mapterhorn-Höhendaten'
+            },
+            protectionSource: {
+                type: 'geojson',
+                data: 'schutzgebiete_bereinigt.geojson'
+            }
+        },
+        layers: [
+            { id:'opentopo', type:'raster', source:'opentopo' },
+            { id:'satellite', type:'raster', source:'satelliteSource', layout:{visibility:'none'} },
+            { id:'official-austria-ortho', type:'raster', source:'austriaOrthoSource', layout:{visibility:'none'} },
+            { id:'official-bavaria-ortho', type:'raster', source:'bavariaOrthoSource', layout:{visibility:'none'} },
+            { id:'official-bw-ortho', type:'raster', source:'bwOrthoSource', layout:{visibility:'none'} },
+            { id:'copernicus-gfsc', type:'raster', source:'copernicusGfscSource', layout:{visibility:'none'}, paint:{'raster-opacity':0.78, 'raster-resampling':'nearest'} },
+            {
+                id:'slope', type:'raster', source:'slopeSource',
+                paint:{'raster-opacity':1, 'raster-resampling':'nearest'}
+            },
+            {
+                id:'winter-protection-fill',
+                type:'fill',
+                source:'protectionSource',
+                paint:{
+                    'fill-color':'#9b59b6',
+                    'fill-opacity':0.22
+                }
+            },
+            {
+                id:'winter-protection-line',
+                type:'line',
+                source:'protectionSource',
+                paint:{
+                    'line-color':'#8e44ad',
+                    'line-width':1.5,
+                    'line-opacity':0.9
+                }
+            }
+        ],
+        terrain: { source:'terrainSource', exaggeration:1 }
+    }
+});
+
+map.addControl(new maplibregl.NavigationControl({
+    visualizePitch:true, showZoom:false, showCompass:true
+}), 'top-left');
+map.addControl(new maplibregl.ScaleControl({maxWidth:150, unit:'metric'}), 'bottom-right');
+
+function syncSkiAttribution(visible) { /* Copyright steht im aufklappbaren Info-i. */ }
+
+let stationMarkers = [];
+let webcamMarkers = [];
+let webcamsVisible = !!layerSettings.webcams;
+let stationsVisible = layerSettings.stations;
+const STATION_DATA_URL = 'https://raw.githubusercontent.com/SnowSurferAllgaeu/allgaeu-snowsurf-map/station-data/schneestationen.json';
+// Direkte Einzelseiten des Lawinenwarndienstes Bayern
+const LWD_STATION_URLS = {
+    'Hörmoos 2': 'https://lawinenwarndienst.bayern.de/schnee-wetter-bayern/automatische-wetter-schnee-messstation/?weatherid=7',
+    'Nebelhorn': 'https://lawinenwarndienst.bayern.de/schnee-wetter-bayern/automatische-wetter-schnee-messstation/?weatherid=8',
+    'Fellhorn': 'https://lawinenwarndienst.bayern.de/schnee-wetter-bayern/automatische-wetter-schnee-messstation/?weatherid=4',
+    'Schwarzenberg': 'https://lawinenwarndienst.bayern.de/schnee-wetter-bayern/automatische-wetter-schnee-messstation/?weatherid=19'
+};
+
+const STATION_REFRESH_INTERVAL = 30 * 60 * 1000;
+
+function setBaseMap(value) {
+    if (!map.getLayer('opentopo') || !map.getLayer('satellite')) return;
+    const official = value === 'official';
+    map.setLayoutProperty('opentopo', 'visibility', value === 'topo' ? 'visible' : 'none');
+    // Esri bleibt unter den amtlichen Diensten sichtbar und füllt deren Lücken.
+    map.setLayoutProperty('satellite', 'visibility', value === 'topo' ? 'none' : 'visible');
+    ['official-austria-ortho', 'official-bavaria-ortho', 'official-bw-ortho'].forEach(id => {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', official ? 'visible' : 'none');
+    });
+    updateContoursVisibility();
+}
+
+function updateContoursVisibility() {
+    const visible = (layerSettings.basemap === 'satellite' || layerSettings.basemap === 'official') && layerSettings.contours;
+    if (map.getLayer('contours-100m')) map.setLayoutProperty('contours-100m', 'visibility', visible ? 'visible' : 'none');
+    if (map.getLayer('contours-100m-labels')) map.setLayoutProperty('contours-100m-labels', 'visibility', visible ? 'visible' : 'none');
+}
+
+document.querySelectorAll('input[name="basemap"]').forEach(input => {
+    input.addEventListener('change', () => {
+        setBaseMap(input.value);
+        layerSettings.basemap = input.value;
+        saveLayerSettings();
+    });
+});
+const contoursToggle = document.getElementById('contoursToggle');
+contoursToggle.addEventListener('change', function() {
+    layerSettings.contours = this.checked;
+    updateContoursVisibility();
+    saveLayerSettings();
+});
+
+const slopeToggle = document.getElementById('slopeToggle');
+const slopeLegend = document.getElementById('slopeLegend');
+
+function updateSlopeVisibility(visible) {
+    if (map.getLayer('slope')) {
+        map.setLayoutProperty('slope', 'visibility', visible ? 'visible' : 'none');
+    }
+    slopeLegend.style.display = visible ? 'block' : 'none';
+    const opacityRow = document.getElementById('opacityControl3d');
+    if (opacityRow) opacityRow.style.display = visible ? 'block' : 'none';
+}
+
+slopeToggle.addEventListener('change', function() {
+    layerSettings.slope = this.checked;
+    updateSlopeVisibility(this.checked);
+    saveLayerSettings();
+});
+
+// Anfangszustand mit dem standardmäßig aktivierten Layer synchronisieren.
+updateSlopeVisibility(slopeToggle.checked);
+document.getElementById('opacitySlider').addEventListener('input', function() {
+    const opacity = Number(this.value) / 100;
+    if (map.getLayer('slope')) map.setPaintProperty('slope', 'raster-opacity', opacity);
+    document.getElementById('opacityValue').textContent = this.value + ' %';
+    layerSettings.opacity = Number(this.value);
+    saveLayerSettings();
+});
+document.getElementById('protectionToggle').addEventListener('change', function() {
+    layerSettings.protection = this.checked;
+    saveLayerSettings();
+    const visibility = this.checked ? 'visible' : 'none';
+    ['winter-protection-fill', 'winter-protection-line'].forEach(id => {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visibility);
+    });
+});
+
+document.getElementById('stationsToggle').addEventListener('change', function() {
+    layerSettings.stations = this.checked;
+    saveLayerSettings();
+    stationsVisible = this.checked;
+    stationMarkers.forEach(marker => {
+        const element = marker.getElement();
+        element.style.display = stationsVisible ? '' : 'none';
+        if (!stationsVisible) marker.getPopup()?.remove();
+    });
+});
+
+
+// Webcams: Marker führen direkt zur jeweiligen öffentlichen Kameraseite.
+document.getElementById('gfscToggle').addEventListener('change', function() {
+    layerSettings.gfsc = this.checked;
+    saveLayerSettings();
+    const visibility = this.checked ? 'visible' : 'none';
+    if (map.getLayer('copernicus-gfsc')) map.setLayoutProperty('copernicus-gfsc', 'visibility', visibility);
+});
+
+document.getElementById('webcamsToggle').addEventListener('change', function() {
+    layerSettings.webcams = this.checked;
+    webcamsVisible = this.checked;
+    saveLayerSettings();
+    webcamMarkers.forEach(marker => {
+        marker.getElement().style.display = webcamsVisible ? '' : 'none';
+    });
+});
+
+async function loadWebcams() {
+    try {
+        const response = await fetch('webcams.geojson');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const data = await response.json();
+        webcamMarkers.forEach(marker => marker.remove());
+        webcamMarkers = [];
+        (data.features || []).forEach(feature => {
+            const p = feature.properties || {};
+            const [lon,lat] = feature.geometry.coordinates;
+            const element = document.createElement('div');
+            element.className = 'webcam-marker';
+            element.textContent = '📷';
+            element.title = (p.name || 'Webcam') + ' · ' + (p.provider || '') + (p.coordinate_precision === 'approximate' ? ' · Standort ungefähr' : '');
+            element.style.cssText = 'width:25px;height:25px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#263b50;border:2px solid white;box-shadow:0 1px 5px rgba(0,0,0,.7);font:14px Arial,sans-serif;cursor:pointer;';
+            if (!webcamsVisible) element.style.display = 'none';
+            element.addEventListener('click', function(ev) {
+                ev.stopPropagation();
+                if (p.url && /^https:\/\//i.test(p.url)) window.open(p.url, '_blank', 'noopener');
+            });
+            const marker = new maplibregl.Marker({element,anchor:'center'}).setLngLat([lon,lat]).addTo(map);
+            webcamMarkers.push(marker);
+        });
+        console.log('Webcams geladen:', (data.features || []).length);
+    } catch (error) {
+        console.error('Webcams konnten nicht geladen werden:', error);
+    }
+}
+
+// OSM-Overlays: GeoJSON-Quellen mit zoomabhängigem, weich ausblendendem Stil
+const OSM_LAYERS = [
+  {key:'water',file:'gewaesser.geojson',label:'Gewässer',type:'mixed'},
+  {key:'hiking',file:'wanderwege.geojson',label:'Wanderwege',type:'line'},
+  {key:'roads',file:'strassen_wege.geojson',label:'Straßen & Wege',type:'line'},
+  {key:'peaks',file:'gipfel.geojson',label:'Gipfel',type:'point'},
+  {key:'parking',file:'parkplaetze.geojson',label:'Parkplätze',type:'point'},
+  {key:'skitours',file:'skitouren_alpenverein.geojson',label:'Skitouren',type:'line'},
+  {key:'pistes',file:'skipisten.geojson',label:'Skipisten',type:'line'},
+  {key:'lifts',file:'lifte.geojson',label:'Lifte',type:'line'}
+];
+const OSM_ZOOM = {
+ water:[9,11],waterLine:[12,14],
+ hiking:[12,14],roads:[14,17],
+ peaks:[13,15],parking:[10,12],
+ skitours:[12,14],
+ pistes:[12,14],lifts:[12,14]
+};
+function zoomOpacity(key, maxOpacity=1) {
+ const r=OSM_ZOOM[key];
+ // MapLibre requires zoom expressions to be top-level in paint properties.
+ return ['interpolate',['linear'],['zoom'],r[0],0,r[1],maxOpacity];
+}
+function setOsmVisibility(key, visible) {
+ const ids = ['osm-'+key+'-fill','osm-'+key+'-line','osm-'+key+'-point','osm-'+key+'-label'];
+ ids.forEach(id=>{if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',visible?'visible':'none');});
+}
+function addOsmLayers() {
+ OSM_LAYERS.forEach(item=>{
+   try {
+     const sourceId='osm-'+item.key;
+     if (!map.getSource(sourceId)) {
+       map.addSource(sourceId,{type:'geojson',data:item.file});
+     }
+     const vis=layerSettings[item.key]?'visible':'none';
+     const opacity=zoomOpacity(item.key);
+
+     if(item.key==='water') {
+       const waterLineOpacity=zoomOpacity('waterLine');
+       map.addLayer({
+         id:'osm-water-line',type:'line',source:sourceId,
+         filter:['any',
+           ['==',['geometry-type'],'LineString'],
+           ['==',['geometry-type'],'MultiLineString']
+         ],
+         paint:{'line-color':'#238bd1','line-width':1.4,'line-opacity':zoomOpacity('waterLine',0.8)},
+         layout:{visibility:vis}
+       });
+     } else if(item.key==='peaks') {
+       const peakFilter=['all',['==',['geometry-type'],'Point'],['==',['get','natural'],'peak'],['has','name'],['!=',['downcase',['get','name']],'gipfel'],['!=',['get','name'],'']];
+       map.addLayer({
+         id:'osm-peaks-point',type:'circle',source:sourceId,filter:peakFilter,
+         paint:{'circle-radius':2.5,'circle-color':'#111','circle-stroke-color':'#fff','circle-stroke-width':0.6,'circle-opacity':opacity,'circle-stroke-opacity':opacity},
+         layout:{visibility:vis}
+       });
+       map.addLayer({
+         id:'osm-peaks-label',type:'symbol',source:sourceId,filter:peakFilter,
+         layout:{visibility:vis,'text-field':['concat',['coalesce',['get','name'],'Gipfel'],['case',['has','ele'],['concat',' · ',['get','ele'],' m'],'']],'text-size':11,'text-offset':[0.9,0],'text-anchor':'left','text-allow-overlap':false,'symbol-sort-key':1},
+         paint:{'text-color':'#111','text-halo-color':'#fff','text-halo-width':1.6,'text-opacity':opacity}
+       });
+     } else if(item.key==='parking') {
+       const parkingFilter=['==',['geometry-type'],'Point'];
+       map.addLayer({
+         id:'osm-parking-point',type:'circle',source:sourceId,filter:parkingFilter,
+         paint:{'circle-radius':8,'circle-color':'#1267b1','circle-stroke-color':'#fff','circle-stroke-width':1.2,'circle-opacity':opacity},
+         layout:{visibility:vis}
+       });
+       map.addLayer({
+         id:'osm-parking-label',type:'symbol',source:sourceId,filter:parkingFilter,
+         layout:{visibility:vis,'text-field':'P','text-font':['Open Sans Bold','Arial Unicode MS Bold'],'text-size':10,'text-allow-overlap':true},
+         paint:{'text-color':'#fff','text-opacity':opacity}
+       });
+     } else {
+       let color='#ffffff',dash=null,width=2.6;
+       if(item.key==='hiking'){color='#ffffff';dash=[2,2];width=2.6;}
+       if(item.key==='skitours'){color='#35D6C8';dash=null;width=6.4;}
+       if(item.key==='pistes'){color=['case',['==',['get','piste:type'],'sled'],'#a020f0',['match',['get','piste:difficulty'],'novice','#159447','easy','#159447','intermediate','#2478d4','advanced','#d83232','expert','#222222','freeride','#a64ac9','#777']];width=3;}
+       if(item.key==='lifts'){color='#111111';dash=null;width=2.2;}
+       const paint={'line-color':color,'line-width':width,'line-opacity':zoomOpacity(item.key,item.key==='skitours'?0.5:0.9)};
+       if(dash) paint['line-dasharray']=dash;
+       map.addLayer({
+         id:'osm-'+item.key+'-line',type:'line',source:sourceId,
+         paint,layout:{visibility:vis}
+       });
+     }
+   } catch(error) {
+     console.error('OSM-Overlay konnte nicht angelegt werden ('+item.key+'):',error);
+   }
+ });
+}
+map.on('load',addOsmLayers);
+OSM_LAYERS.forEach(item=>{
+ const input=document.getElementById(item.key+'Toggle');
+ input.checked=!!layerSettings[item.key];
+ input.addEventListener('change',()=>{
+   layerSettings[item.key]=input.checked; saveLayerSettings();
+   setOsmVisibility(item.key,input.checked);
+   if (item.key === 'skitours') syncSkiAttribution(input.checked);
+ });
+});
+
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, function (char) {
+        return {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        }[char];
+    });
+}
+
+function formatDate(date) {
+    return new Intl.DateTimeFormat('de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+    }).format(date);
+}
+
+function getHistoryForMode(history, mode) {
+    const valid = history
+        .map(item => ({
+            ...item,
+            date: new Date(item.time)
+        }))
+        .filter(item =>
+            Number.isFinite(item.date.getTime())
+        );
+
+    if (!valid.length) return [];
+
+    const latestTime = valid[valid.length - 1].date.getTime();
+    const duration = mode === '24h'
+        ? 24 * 60 * 60 * 1000
+        : 72 * 60 * 60 * 1000;
+
+    const startTime = latestTime - duration;
+
+    return valid.filter(item =>
+        item.date.getTime() >= startTime
+    );
+}
+
+function drawChart(container, history, selectedIndex) {
+    const width = 340;
+    const height = 165;
+
+    const left = 39;
+    const right = 8;
+    const top = 12;
+    const bottom = 29;
+
+    const plotWidth = width - left - right;
+    const plotHeight = height - top - bottom;
+
+    const values = history
+        .map(item => item.snow_depth_cm)
+        .filter(value =>
+            typeof value === 'number' &&
+            Number.isFinite(value)
+        );
+
+    if (!values.length) {
+        container.innerHTML =
+            '<p>Keine auswertbaren Messwerte vorhanden.</p>';
+        return;
+    }
+
+    let minValue = Math.min(...values);
+    let maxValue = Math.max(...values);
+
+    if (minValue === maxValue) {
+        minValue = Math.max(0, minValue - 2);
+        maxValue = maxValue + 2;
+    } else {
+        const padding = Math.max(
+            2,
+            (maxValue - minValue) * 0.15
+        );
+
+        minValue = Math.max(0, minValue - padding);
+        maxValue = maxValue + padding;
+    }
+
+    function xPosition(index) {
+        if (history.length <= 1) return left;
+
+        return left +
+            index / (history.length - 1) * plotWidth;
+    }
+
+    function yPosition(value) {
+        return top +
+            (maxValue - value) /
+            (maxValue - minValue) * plotHeight;
+    }
+
+    let svg = '';
+
+    // Horizontale Gitternetzlinien und Y-Achse
+    for (let i = 0; i <= 4; i++) {
+        const value = minValue +
+            (maxValue - minValue) * i / 4;
+
+        const y = yPosition(value);
+
+        svg += `
+            <line class="chart-grid"
+                  x1="${left}" y1="${y}"
+                  x2="${width - right}" y2="${y}"/>
+            <text class="chart-axis"
+                  x="${left - 5}" y="${y + 3}"
+                  text-anchor="end">
+                ${Math.round(value)}
+            </text>
+        `;
+    }
+
+    // Messkurve: Fehlende Werte unterbrechen die Linie
+    let path = '';
+    let drawing = false;
+
+    history.forEach((item, index) => {
+        if (
+            typeof item.snow_depth_cm !== 'number' ||
+            !Number.isFinite(item.snow_depth_cm)
+        ) {
+            drawing = false;
+            return;
+        }
+
+        const x = xPosition(index);
+        const y = yPosition(item.snow_depth_cm);
+
+        path += (drawing ? ' L ' : ' M ') +
+            x + ' ' + y;
+
+        drawing = true;
+    });
+
+    svg += `<path class="chart-line" d="${path}"/>`;
+
+    // Drei Zeitbeschriftungen
+    const tickIndices = [
+        0,
+        Math.floor((history.length - 1) / 2),
+        history.length - 1
+    ];
+
+    tickIndices.forEach(index => {
+        const x = xPosition(index);
+        const date = history[index].date;
+
+        const label = date.toLocaleDateString('de-DE', {
+            day: '2-digit',
+            month: '2-digit'
+        }) + ' ' + date.toLocaleTimeString('de-DE', {
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+
+        svg += `
+            <text class="chart-axis"
+                  x="${x}" y="${height - 7}"
+                  text-anchor="middle">
+                ${escapeHtml(label)}
+            </text>
+        `;
+    });
+
+    // Zeitcursor und ausgewählter Messpunkt
+    const selected = history[selectedIndex];
+
+    if (
+        selected &&
+        typeof selected.snow_depth_cm === 'number' &&
+        Number.isFinite(selected.snow_depth_cm)
+    ) {
+        const x = xPosition(selectedIndex);
+        const y = yPosition(selected.snow_depth_cm);
+
+        svg += `
+            <line class="chart-cursor"
+                  x1="${x}" y1="${top}"
+                  x2="${x}" y2="${top + plotHeight}"/>
+            <circle class="chart-dot"
+                    cx="${x}" cy="${y}" r="5"/>
+        `;
+    }
+
+    container.innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}"
+             role="img"
+             aria-label="Schneehöhenverlauf">
+            ${svg}
+        </svg>
+    `;
+}
+
+function createPopup(station) {
+    return `
+        <div class="station-popup">
+
+            <h3>${escapeHtml(station.name)}</h3>
+
+            <div>
+                Messstation auf
+                ${escapeHtml(station.elevation_m)} m Höhe
+            </div>
+
+            <div class="station-snow">
+                ${escapeHtml(station.snow_depth_display)}
+            </div>
+
+            <div>Gemessene Schneehöhe</div>
+
+            <div style="margin-top:7px">
+                <b>Messwert vom:</b><br>
+                ${escapeHtml(station.measurement_time)}
+            </div>
+
+            <div class="station-update">
+                Zuletzt aktualisiert:<br>
+                ${escapeHtml(station.last_updated)}
+            </div>
+
+            <div class="chart-heading">
+                Schneehöhenentwicklung
+            </div>
+
+            <div class="chart-modes">
+                <button type="button"
+                        class="active"
+                        data-mode="3d">
+                    3 Tage
+                </button>
+
+                <button type="button"
+                        data-mode="24h">
+                    24 Stunden
+                </button>
+            </div>
+
+            <div class="chart-area"></div>
+
+            <input class="chart-slider"
+                   type="range"
+                   min="0"
+                   max="0"
+                   value="0"
+                   step="1">
+
+            <div class="chart-selected">
+                Ausgewählter Messpunkt:<br>
+                <span class="selected-time">–</span><br>
+                <strong class="selected-value">–</strong>
+            </div>
+
+            <div class="station-source">
+                Quelle:
+                <a href="${escapeHtml(station.source_url)}"
+                   target="_blank"
+                   rel="noopener">
+                   ${escapeHtml(station.source)}
+                </a>
+            </div>
+
+        </div>
+    `;
+}
+
+function initializePopup(popup, station) {
+    const root = popup.getElement();
+
+    if (!root) return;
+
+    const chart = root.querySelector('.chart-area');
+    const slider = root.querySelector('.chart-slider');
+    const selectedTime = root.querySelector('.selected-time');
+    const selectedValue = root.querySelector('.selected-value');
+    const buttons = root.querySelectorAll('.chart-modes button');
+
+    let mode = '3d';
+    let history = [];
+
+    function updateSelection() {
+        const index = Number(slider.value);
+        const item = history[index];
+
+        if (!item) return;
+
+        selectedTime.textContent = item.time_display;
+
+        selectedValue.textContent =
+            item.snow_depth_display || 'Kein Messwert';
+
+        drawChart(chart, history, index);
+    }
+
+    function changeMode(newMode) {
+        mode = newMode;
+
+        buttons.forEach(button => {
+            button.classList.toggle(
+                'active',
+                button.dataset.mode === mode
+            );
+        });
+
+        history = getHistoryForMode(station.history, mode);
+
+        slider.min = 0;
+        slider.max = Math.max(0, history.length - 1);
+        slider.value = slider.max;
+
+        updateSelection();
+    }
+
+    buttons.forEach(button => {
+        button.addEventListener('click', function () {
+            changeMode(this.dataset.mode);
+        });
+    });
+
+    slider.addEventListener('input', updateSelection);
+
+    changeMode('3d');
+}
+
+
+async function loadSnowStations() {
+    try {
+        const response = await fetch(STATION_DATA_URL + '?t=' + Date.now(), {cache:'no-store'});
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const data = await response.json();
+        if (!Array.isArray(data.stations)) throw new Error('Ungültiges Stationsdatenformat');
+
+        // Vorhandene Marker erst nach erfolgreichem Datenabruf ersetzen.
+        stationMarkers.forEach(marker => marker.remove());
+        stationMarkers = [];
+
+        data.stations.forEach(station => {
+            const element = document.createElement('div');
+            element.className = 'station-marker';
+            element.textContent = '❄';
+            element.title = station.name;
+            element.setAttribute('role', 'button');
+            element.setAttribute('aria-label', 'Schneemessstation ' + station.name);
+            element.style.cssText = [
+                'width:27px',
+                'height:27px',
+                'display:flex',
+                'align-items:center',
+                'justify-content:center',
+                'box-sizing:border-box',
+                'border-radius:50%',
+                'background:#1769aa',
+                'border:2px solid #fff',
+                'box-shadow:0 1px 5px rgba(0,0,0,.75)',
+                'color:#fff',
+                'font: bold 19px/1 Arial,sans-serif',
+                'cursor:pointer',
+                'z-index:10'
+            ].join(';');
+            if (!stationsVisible) element.style.display = 'none';
+
+            const marker = new maplibregl.Marker({element, anchor:'center'})
+                .setLngLat([station.lon, station.lat])
+                .addTo(map);
+
+            element.addEventListener('click', function (event) {
+                event.stopPropagation();
+                const stationUrl = LWD_STATION_URLS[station.name] || station.source_url;
+                if (stationUrl && /^https:\/\//i.test(stationUrl)) {
+                    window.open(stationUrl, '_blank', 'noopener');
+                }
+            });
+            stationMarkers.push(marker);
+        });
+
+        console.log('Schneestationen geladen:', data.station_count, 'Generiert:', data.generated_at);
+    } catch (error) {
+        console.error('Schneestationen konnten nicht geladen werden:', error);
+    }
+}
+
+map.on('load', function() {
+    map.addSource('contours-100m-source', {
+        type: 'geojson',
+        data: 'hoehenlinien_100m.geojson',
+        maxzoom: 14,
+        attribution: 'Höhenlinien: Mapterhorn'
+    });
+    map.addLayer({
+        id: 'contours-100m',
+        type: 'line',
+        source: 'contours-100m-source',
+        layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+            'line-color': '#f1eee5',
+            'line-width': 1.0,
+            'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0, 14, 0.58]
+        }
+    });
+    // Höhenbeschriftung direkt auf den Höhenlinien: wiederholt entlang jedes Linienzuges.
+    map.addLayer({
+        id: 'contours-100m-labels',
+        type: 'symbol',
+        source: 'contours-100m-source',
+        minzoom: 12.5,
+        layout: {
+            visibility: 'none',
+            'symbol-placement': 'line',
+            'symbol-spacing': 520,
+            'text-field': ['concat', ['to-string', ['get', 'elevation_m']], ' m'],
+            'text-font': ['Open Sans Semibold', 'Arial Unicode MS Regular'],
+            'text-size': 11,
+            'text-allow-overlap': false,
+            'text-ignore-placement': false,
+            'text-padding': 4,
+            'text-keep-upright': true
+        },
+        paint: {
+            'text-color': '#fffdf4',
+            'text-halo-color': '#303030',
+            'text-halo-width': 1.5,
+            'text-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.5, 0.95]
+        }
+    });
+    setBaseMap(layerSettings.basemap);
+    updateContoursVisibility();
+    updateSlopeVisibility(layerSettings.slope);
+    if (map.getLayer('copernicus-gfsc')) map.setLayoutProperty('copernicus-gfsc', 'visibility', layerSettings.gfsc ? 'visible' : 'none');
+    if (map.getLayer('slope')) map.setPaintProperty('slope', 'raster-opacity', layerSettings.opacity / 100);
+    const protectionVisibility = layerSettings.protection ? 'visible' : 'none';
+    ['winter-protection-fill', 'winter-protection-line'].forEach(id => {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', protectionVisibility);
+    });
+    const fit = map.cameraForBounds(REGION_BOUNDS, {padding:40, pitch:0, bearing:0});
+    if (fit && Number.isFinite(fit.zoom)) map.setMinZoom(fit.zoom - 2.0);
+    loadSnowStations();
+    setInterval(loadSnowStations, STATION_REFRESH_INTERVAL);
+    loadWebcams();
+    console.log('3D-Karte erfolgreich geladen.');
+});
+
+map.on('error', event => console.error('MapLibre-Fehler:', event.error));
+</script>
+</body>
+</html>
+
+
