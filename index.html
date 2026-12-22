@@ -704,7 +704,11 @@ function addOsmLayers() {
          // Unsichtbare, breite Trefferfläche für zuverlässiges Tippen auf Mobilgeräten.
          map.addLayer({
            id:'osm-skitours-hitbox',type:'line',source:sourceId,
-           paint:{'line-color':'#000000','line-width':18,'line-opacity':0.01},
+           paint:{
+             'line-color':'#000000',
+             'line-width':window.matchMedia('(pointer: coarse)').matches ? 28 : 18,
+             'line-opacity':0.01
+           },
            layout:{visibility:vis,'line-cap':'round','line-join':'round'}
          });
          // Separate GeoJSON source avoids feature-state/touch-rendering inconsistencies on mobile.
@@ -848,7 +852,8 @@ function showSkiTourStats(feature) {
 }
 function openSkiTourPopup(event) {
  if(!layerSettings.skitours) return;
- const hits=map.queryRenderedFeatures(event.point,{layers:['osm-skitours-line']});
+ // Auch die unsichtbare Trefferfläche abfragen – sonst bleibt sie beim Tippen wirkungslos.
+ const hits=map.queryRenderedFeatures(event.point,{layers:['osm-skitours-hitbox','osm-skitours-line']});
  const byId=new Map();
  hits.forEach(feature=>{
    const id=feature.properties && feature.properties.id;
@@ -874,7 +879,7 @@ function openSkiTourPopup(event) {
  });
 }
 map.on('load',function(){
- map.on('click','osm-skitours-line',openSkiTourPopup);
+ // Ein Tap wird nur einmal verarbeitet; die Hitbox deckt auch die sichtbare Linie ab.
  map.on('click','osm-skitours-hitbox',openSkiTourPopup);
  map.on('click',function(event){
    // Ein Klick auf die Karte schließt auch das Ebenen-Menü.
