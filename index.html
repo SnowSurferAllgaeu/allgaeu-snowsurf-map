@@ -468,7 +468,7 @@ const map = new maplibregl.Map({
             { id:'official-bw-ortho', type:'raster', source:'bwOrthoSource', layout:{visibility:'none'} },
             {
                 id:'slope', type:'raster', source:'slopeSource',
-                paint:{'raster-opacity':1, 'raster-resampling':'nearest'}
+                paint:{'raster-opacity':1, 'raster-resampling':'linear'}
             },
             {
                 id:'winter-protection-fill',
