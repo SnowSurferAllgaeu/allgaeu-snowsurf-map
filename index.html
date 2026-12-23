@@ -298,6 +298,36 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
 <script type="module">
 import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.mjs';
 
+// Rein visueller Slope-Blur: Original-PNG-Kacheln bleiben unverändert.
+// Die Kacheln werden beim Laden im Browser minimal weichgezeichnet.
+maplibregl.addProtocol('slopeblur', async (params) => {
+    const relativeTilePath = params.url.replace(/^slopeblur:\/\//, '');
+    const tileUrl = new URL(relativeTilePath, document.baseURI);
+    const response = await fetch(tileUrl.href);
+    if (!response.ok) throw new Error(`Slope-Kachel konnte nicht geladen werden: ${response.status}`);
+
+    const bitmap = await createImageBitmap(await response.blob());
+    let canvas;
+    let context;
+    if (typeof OffscreenCanvas !== 'undefined') {
+        canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        context = canvas.getContext('2d');
+    } else {
+        canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        context = canvas.getContext('2d');
+    }
+    context.filter = 'blur(1px)';
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+
+    const blurredBlob = canvas.convertToBlob
+        ? await canvas.convertToBlob({ type: 'image/png' })
+        : await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    return { data: await blurredBlob.arrayBuffer() };
+});
+
 const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v3';
 function readLayerSettings() {
     const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, protection:false, opacity:100, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false, webcams:false };
@@ -421,7 +451,7 @@ const map = new maplibregl.Map({
             },
             slopeSource: {
                 type: 'raster',
-                tiles: ['tiles_extended/{z}/{x}/{y}.png'],
+                tiles: ['slopeblur://tiles_extended/{z}/{x}/{y}.png'],
                 tileSize: 256,
                 minzoom: 8,
                 maxzoom: 17,
