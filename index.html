@@ -256,6 +256,7 @@ html, body, #map { height:100%; width:100%; margin:0; padding:0; }
         <hr>
         <label><input type="checkbox" id="contoursToggle"> Höhenlinien</label>
         <label><input type="checkbox" id="slopeToggle"> Hangneigung (1 m)</label>
+        <label><input type="checkbox" id="slope5mToggle"> Hangneigung (5 m)</label>
         <label><input type="checkbox" id="stationsToggle"> Messstationen-LWD</label>
         <label><input type="checkbox" id="webcamsToggle"> Webcams</label>
         <label><input type="checkbox" id="protectionToggle"> Schutzgebiete</label>
@@ -300,7 +301,7 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-
 
 const LAYER_SETTINGS_KEY = 'allgaeu-map-layer-settings-v3';
 function readLayerSettings() {
-    const defaults = { basemap:'satellite', contours:true, slope:false, stations:false, protection:false, opacity:100, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false, webcams:false };
+    const defaults = { basemap:'satellite', contours:true, slope:false, slope5m:false, stations:false, protection:false, opacity:100, water:false, hiking:false, roads:false, peaks:false, parking:false, skitours:false, pistes:false, lifts:false, webcams:false };
     let stored = {};
     try { stored = JSON.parse(localStorage.getItem(LAYER_SETTINGS_KEY) || '{}'); } catch (_) {}
     try {
@@ -337,6 +338,7 @@ document.querySelectorAll('input[name="basemap"]').forEach(input => {
 });
 document.getElementById('contoursToggle').checked = layerSettings.contours;
 document.getElementById('slopeToggle').checked = layerSettings.slope;
+document.getElementById('slope5mToggle').checked = layerSettings.slope5m;
 document.getElementById('stationsToggle').checked = layerSettings.stations;
 document.getElementById('webcamsToggle').checked = !!layerSettings.webcams;
 document.getElementById('protectionToggle').checked = layerSettings.protection;
@@ -427,6 +429,14 @@ const map = new maplibregl.Map({
                 maxzoom: 17,
                 attribution: 'Hangneigung aus Mapterhorn-Höhendaten'
             },
+            slope5mSource: {
+                type: 'raster',
+                tiles: ['tiles_slope_5m/{z}/{x}/{y}.png'],
+                tileSize: 256,
+                minzoom: 8,
+                maxzoom: 17,
+                attribution: 'Hangneigung (5 m) aus Mapterhorn-Höhendaten'
+            },
             protectionSource: {
                 type: 'geojson',
                 data: 'schutzgebiete_bereinigt.geojson'
@@ -439,7 +449,13 @@ const map = new maplibregl.Map({
             { id:'official-bavaria-ortho', type:'raster', source:'bavariaOrthoSource', layout:{visibility:'none'} },
             { id:'official-bw-ortho', type:'raster', source:'bwOrthoSource', layout:{visibility:'none'} },
             {
+                id:'slope5m', type:'raster', source:'slope5mSource',
+                layout:{visibility:'none'},
+                paint:{'raster-opacity':1, 'raster-resampling':'nearest'}
+            },
+            {
                 id:'slope', type:'raster', source:'slopeSource',
+                layout:{visibility:'none'},
                 paint:{'raster-opacity':1, 'raster-resampling':'linear'}
             },
             {
@@ -526,28 +542,43 @@ contoursToggle.addEventListener('change', function() {
 });
 
 const slopeToggle = document.getElementById('slopeToggle');
+const slope5mToggle = document.getElementById('slope5mToggle');
 const slopeLegend = document.getElementById('slopeLegend');
 
-function updateSlopeVisibility(visible) {
+function updateSlopeVisibility() {
+    const slope1mVisible = !!layerSettings.slope;
+    const slope5mVisible = !!layerSettings.slope5m;
     if (map.getLayer('slope')) {
-        map.setLayoutProperty('slope', 'visibility', visible ? 'visible' : 'none');
+        map.setLayoutProperty('slope', 'visibility', slope1mVisible ? 'visible' : 'none');
     }
-    slopeLegend.style.display = visible ? 'block' : 'none';
+    if (map.getLayer('slope5m')) {
+        map.setLayoutProperty('slope5m', 'visibility', slope5mVisible ? 'visible' : 'none');
+    }
+    const anySlopeVisible = slope1mVisible || slope5mVisible;
+    slopeLegend.style.display = anySlopeVisible ? 'block' : 'none';
     const opacityRow = document.getElementById('opacityControl3d');
-    if (opacityRow) opacityRow.style.display = visible ? 'block' : 'none';
+    if (opacityRow) opacityRow.style.display = anySlopeVisible ? 'block' : 'none';
 }
 
 slopeToggle.addEventListener('change', function() {
     layerSettings.slope = this.checked;
-    updateSlopeVisibility(this.checked);
+    updateSlopeVisibility();
     saveLayerSettings();
 });
 
-// Anfangszustand mit dem standardmäßig aktivierten Layer synchronisieren.
-updateSlopeVisibility(slopeToggle.checked);
+slope5mToggle.addEventListener('change', function() {
+    layerSettings.slope5m = this.checked;
+    updateSlopeVisibility();
+    saveLayerSettings();
+});
+
+// Beide Hangneigungslayer sind unabhängig schaltbar; Legende und Deckkraft
+// werden angezeigt, sobald mindestens einer der beiden Layer aktiv ist.
+updateSlopeVisibility();
 document.getElementById('opacitySlider').addEventListener('input', function() {
     const opacity = Number(this.value) / 100;
     if (map.getLayer('slope')) map.setPaintProperty('slope', 'raster-opacity', opacity);
+    if (map.getLayer('slope5m')) map.setPaintProperty('slope5m', 'raster-opacity', opacity);
     document.getElementById('opacityValue').textContent = this.value + ' %';
     layerSettings.opacity = Number(this.value);
     saveLayerSettings();
@@ -1323,8 +1354,9 @@ map.on('load', function() {
     });
     setBaseMap(layerSettings.basemap);
     updateContoursVisibility();
-    updateSlopeVisibility(layerSettings.slope);
+    updateSlopeVisibility();
     if (map.getLayer('slope')) map.setPaintProperty('slope', 'raster-opacity', layerSettings.opacity / 100);
+    if (map.getLayer('slope5m')) map.setPaintProperty('slope5m', 'raster-opacity', layerSettings.opacity / 100);
     const protectionVisibility = layerSettings.protection ? 'visible' : 'none';
     ['winter-protection-fill', 'winter-protection-line'].forEach(id => {
         if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', protectionVisibility);
